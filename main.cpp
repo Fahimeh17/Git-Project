@@ -1,40 +1,47 @@
 #include <iostream>
 #include <string>
-#include "datastructures/MyArrayList.h"
-#include "datastructures/MyLinkedList.h"
-#include "datastructures/MyHashMap.h"
+#include "datastructures/BST.h"
+#include "datastructures/AVLTree.h"
+#include "datastructures/MyPriorityQueue.h"
+#include "datastructures/BranchTree.h"
+
+bool bigger(const int &first, const int &second)
+{
+    return first > second;
+}
 
 int main()
 {
-    MyArrayList<std::string> files;
-    for (int i = 0; i < 20; i++)
-        files.add("file" + std::to_string(i));
-    files.removeAt(0);
-    std::cout << files.size() << " " << files.get(0) << std::endl;
+    BST<int> commits;
+    commits.insert("m", 1);
+    commits.insert("c", 2);
+    commits.insert("x", 3);
+    commits.remove("m");
+    std::cout << commits.size() << " " << *commits.find("x") << std::endl;
 
-    MyLinkedList<std::string> commits;
-    commits.addLast("c1");
-    commits.addLast("c2");
-    commits.addLast("c3");
-    commits.removeLast();
-    for (auto node = commits.getTail(); node != nullptr; node = node->prev)
-        std::cout << node->value << " ";
+    AVLTree<int> files;
+    for (int i = 100; i < 200; i++)
+        files.insert("file" + std::to_string(i), i);
+    for (int i = 100; i < 150; i++)
+        files.remove("file" + std::to_string(i));
+    std::cout << files.size() << " " << files.keys().get(0) << " " << (files.height() <= 7) << std::endl;
+
+    MyPriorityQueue<int> queue(bigger);
+    queue.push(3);
+    queue.push(9);
+    queue.push(1);
+    queue.push(5);
+    while (!queue.isEmpty())
+        std::cout << queue.pop() << " ";
     std::cout << std::endl;
 
-    MyHashMap<std::string> refs;
-    for (int i = 0; i < 40; i++)
-        refs.put("branch" + std::to_string(i), "id" + std::to_string(i));
-    refs.put("branch5", "new");
-    refs.remove("branch0");
-    std::cout << refs.size() << " " << refs.get("branch5") << std::endl;
-
-    try
-    {
-        refs.get("nothing");
-    }
-    catch (const VcsException &error)
-    {
-        std::cout << error.what() << std::endl;
-    }
+    BranchTree branches;
+    branches.addRoot("main");
+    branches.addBranch("feature", "main", "c1");
+    branches.addBranch("test", "feature", "c2");
+    MyArrayList<std::string> names = branches.names();
+    for (int i = 0; i < names.size(); i++)
+        std::cout << names.get(i) << " ";
+    std::cout << std::endl;
     return 0;
 }
