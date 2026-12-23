@@ -2,7 +2,8 @@
 
 #include <sstream>
 
-RepositoryStorage::RepositoryStorage(const std::string &workingArea) : root(workingArea + "/.mygit") {}
+RepositoryStorage::RepositoryStorage(const std::string &workingArea)
+    : workingArea(workingArea), root(workingArea + "/.mygit") {}
 
 bool RepositoryStorage::exists() const
 {
@@ -38,4 +39,156 @@ void RepositoryStorage::saveConfig(const Config &config)
 {
     files.writeText(root + "/config",
                     config.userName + "\n" + config.userEmail + "\n" + config.remotePath + "\n");
+}
+
+std::string RepositoryStorage::readHead() const
+{
+    std::istringstream input(files.readText(root + "/HEAD"));
+    std::string head;
+    std::getline(input, head);
+    return head;
+}
+
+bool RepositoryStorage::hasMergeState() const
+{
+    return files.isFile(root + "/MERGE_STATE");
+}
+
+MyArrayList<std::string> RepositoryStorage::branchNames() const
+{
+    return files.listFiles(root + "/refs/heads");
+}
+
+Branch RepositoryStorage::loadBranch(const std::string &name) const
+{
+    Branch branch;
+    branch.name = name;
+    std::istringstream input(files.readText(root + "/refs/heads/" + name));
+    std::getline(input, branch.headCommitId);
+    std::getline(input, branch.parentName);
+    std::getline(input, branch.forkCommitId);
+    return branch;
+}
+
+void RepositoryStorage::saveBranch(const Branch &branch)
+{
+    files.writeText(root + "/refs/heads/" + branch.name,
+                    branch.headCommitId + "\n" + branch.parentName + "\n" + branch.forkCommitId + "\n");
+}
+
+MyArrayList<std::string> RepositoryStorage::commitIds() const
+{
+    return files.listFolders(root + "/commits");
+}
+
+void RepositoryStorage::loadCommit(const std::string &id, Commit &commit) const
+{
+    std::string folder = root + "/commits/" + id;
+    std::istringstream meta(files.readText(folder + "/meta"));
+    std::string time;
+    commit.id = id;
+    std::getline(meta, commit.parentHash);
+    std::getline(meta, commit.authorName);
+    std::getline(meta, commit.authorEmail);
+    std::getline(meta, time);
+    std::getline(meta, commit.message);
+    std::istringstream(time) >> commit.timestamp;
+
+    std::istringstream index(files.readText(folder + "/index"));
+    TrackedFile file;
+    while (std::getline(index, file.path, '\t'))
+    {
+        std::getline(index, file.hash, '\t');
+        std::getline(index, file.sourceCommitId);
+        commit.files.insert(file.path, file);
+    }
+}
+
+void RepositoryStorage::saveCommit(const Commit &commit)
+{
+    std::string folder = root + "/commits/" + commit.id;
+    std::string index;
+    MyArrayList<std::string> paths = commit.files.keys();
+    for (int i = 0; i < paths.size(); i++)
+    {
+        TrackedFile *file = commit.files.find(paths.get(i));
+        index += file->path + "\t" + file->hash + "\t" + file->sourceCommitId + "\n";
+    }
+    files.writeText(folder + "/index", index);
+    files.writeText(folder + "/meta",
+                    commit.parentHash + "\n" + commit.authorName + "\n" + commit.authorEmail + "\n" +
+                        std::to_string(commit.timestamp) + "\n" + commit.message + "\n");
+}
+
+void RepositoryStorage::saveCommitFile(const std::string &commitId, const std::string &path, const std::string &content)
+{
+    files.writeText(root + "/commits/" + commitId + "/files/" + path, content);
+}
+
+void RepositoryStorage::loadStaging(StagingArea &staging) const
+{
+    staging.clear();
+    if (!files.isFile(root + "/staging/index"))
+        return;
+    std::istringstream index(files.readText(root + "/staging/index"));
+    std::string type;
+    while (std::getline(index, type, '\t'))
+    {
+        StagedEntry entry;
+        std::getline(index, entry.hash, '\t');
+        std::getline(index, entry.path);
+        if (type == "MODIFIED")
+            entry.type = ChangeType::Modified;
+        else if (type == "DELETED")
+            entry.type = ChangeType::Deleted;
+        staging.put(entry);
+    }
+}
+
+void RepositoryStorage::saveStaging(const StagingArea &staging)
+{
+    std::string index;
+    MyArrayList<std::string> paths = staging.paths();
+    for (int i = 0; i < paths.size(); i++)
+    {
+        StagedEntry *entry = staging.find(paths.get(i));
+        std::string type = "ADDED";
+        if (entry->type == ChangeType::Modified)
+            type = "MODIFIED";
+        else if (entry->type == ChangeType::Deleted)
+            type = "DELETED";
+        index += type + "\t" + entry->hash + "\t" + entry->path + "\n";
+    }
+    files.writeText(root + "/staging/index", index);
+}
+
+std::string RepositoryStorage::readStagedFile(const std::string &path) const
+{
+    return files.readText(root + "/staging/files/" + path);
+}
+
+void RepositoryStorage::saveStagedFile(const std::string &path, const std::string &content)
+{
+    files.writeText(root + "/staging/files/" + path, content);
+}
+
+void RepositoryStorage::removeStagedFile(const std::string &path)
+{
+    files.removeFile(root + "/staging/files/" + path);
+}
+
+void RepositoryStorage::clearStaging()
+{
+    files.removeFolder(root + "/staging");
+    files.createDirectories(root + "/staging");
+}
+
+MyArrayList<std::string> RepositoryStorage::workingFiles() const
+{
+    return files.listFiles(workingArea);
+}
+
+std::string RepositoryStorage::readWorkingFile(const std::string &path) const
+{
+    return files.readText(workingArea + "/" + path);
 }

@@ -1,6 +1,8 @@
 #include <iostream>
 #include <string>
+#include "service/CommitService.h"
 #include "service/RepositoryService.h"
+#include "service/WorkspaceService.h"
 #include "storage/FileManager.h"
 #include "storage/RepositoryStorage.h"
 #include "view/ConsoleView.h"
@@ -18,7 +20,9 @@ int main(int argc, char *argv[])
 
     RepositoryStorage storage(workingArea);
     RepositoryService repository(storage);
-    ConsoleView view(repository);
+    WorkspaceService workspace(storage, repository);
+    CommitService commits(storage, repository);
+    ConsoleView view(repository, workspace, commits);
     view.run();
     return 0;
 }

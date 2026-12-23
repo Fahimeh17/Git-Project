@@ -3,11 +3,17 @@
 
 #include <string>
 #include "core/IRepositoryStorage.h"
+#include "core/Repository.h"
 
 class RepositoryService
 {
 private:
     IRepositoryStorage &storage;
+    Repository repository;
+    bool loaded;
+
+    void load();
+    void loadBranches();
 
 public:
     explicit RepositoryService(IRepositoryStorage &storage);
@@ -15,6 +21,9 @@ public:
     std::string init();
     void registerUser(const std::string &name, const std::string &email);
     void requireRepository() const;
+    Repository &open();
+    std::string currentBranch() const;
+    std::string headCommitId();
 };
 
 #endif

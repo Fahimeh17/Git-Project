@@ -1,0 +1,27 @@
+#ifndef WORKSPACESERVICE_H
+#define WORKSPACESERVICE_H
+
+#include <string>
+#include "core/IRepositoryStorage.h"
+#include "core/StatusReport.h"
+#include "service/RepositoryService.h"
+
+class WorkspaceService
+{
+private:
+    IRepositoryStorage &storage;
+    RepositoryService &repository;
+
+    std::string normalize(const std::string &path) const;
+    bool isInside(const std::string &path, const std::string &target) const;
+    void stageFile(const std::string &path, const Commit *head, StagingArea &staging);
+    void stageMissing(const std::string &path, const Commit *head, StagingArea &staging);
+
+public:
+    WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository);
+
+    void add(const std::string &path);
+    StatusReport status();
+};
+
+#endif

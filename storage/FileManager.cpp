@@ -36,6 +36,9 @@ std::string FileManager::readText(const std::string &path) const
 
 void FileManager::writeText(const std::string &path, const std::string &content) const
 {
+    std::filesystem::path parent = std::filesystem::path(path).parent_path();
+    if (!parent.empty())
+        createDirectories(parent.string());
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file)
         throw VcsException("Cannot write file: " + path);
@@ -43,4 +46,57 @@ void FileManager::writeText(const std::string &path, const std::string &content)
     file.close();
     if (!file)
         throw VcsException("Cannot write file: " + path);
+}
+
+MyArrayList<std::string> FileManager::listFiles(const std::string &path) const
+{
+    namespace fs = std::filesystem;
+    MyArrayList<std::string> result;
+    try
+    {
+        for (auto it = fs::recursive_directory_iterator(path); it != fs::recursive_directory_iterator(); ++it)
+        {
+            if (it->is_directory() && it->path().filename() == ".mygit")
+                it.disable_recursion_pending();
+            else if (it->is_regular_file())
+                result.add(it->path().lexically_relative(path).generic_string());
+        }
+    }
+    catch (const std::exception &)
+    {
+        throw VcsException("Cannot read folder: " + path);
+    }
+    return result;
+}
+
+MyArrayList<std::string> FileManager::listFolders(const std::string &path) const
+{
+    MyArrayList<std::string> result;
+    try
+    {
+        for (const auto &entry : std::filesystem::directory_iterator(path))
+            if (entry.is_directory())
+                result.add(entry.path().filename().string());
+    }
+    catch (const std::exception &)
+    {
+        throw VcsException("Cannot read folder: " + path);
+    }
+    return result;
+}
+
+void FileManager::removeFile(const std::string &path) const
+{
+    std::error_code error;
+    std::filesystem::remove(path, error);
+    if (error)
+        throw VcsException("Cannot delete file: " + path);
+}
+
+void FileManager::removeFolder(const std::string &path) const
+{
+    std::error_code error;
+    std::filesystem::remove_all(path, error);
+    if (error)
+        throw VcsException("Cannot delete folder: " + path);
 }

@@ -10,6 +10,8 @@ add_executable(MyGit
     storage/FileManager.cpp
     storage/RepositoryStorage.cpp
     service/RepositoryService.cpp
+    service/WorkspaceService.cpp
+    service/CommitService.cpp
     view/ConsoleView.cpp
 )
 target_include_directories(MyGit PRIVATE ${CMAKE_SOURCE_DIR})

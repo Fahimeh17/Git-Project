@@ -3,7 +3,8 @@
 #include <iostream>
 #include "core/VcsException.h"
 
-ConsoleView::ConsoleView(RepositoryService &repository) : repository(repository) {}
+ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits)
+    : repository(repository), workspace(workspace), commits(commits) {}
 
 MyArrayList<std::string> ConsoleView::split(const std::string &line) const
 {
@@ -62,6 +63,19 @@ void ConsoleView::execute(const MyArrayList<std::string> &words)
         repository.registerUser(words.get(2), words.get(3));
         std::cout << "Author set to " << words.get(2) << " <" << words.get(3) << ">" << std::endl;
     }
+    else if (command == "add" && words.size() == 3)
+    {
+        workspace.add(words.get(2));
+    }
+    else if (command == "status" && words.size() == 2)
+    {
+        printStatus(workspace.status());
+    }
+    else if (command == "commit" && words.size() == 4 && words.get(2) == "-m")
+    {
+        std::string result = commits.commit(words.get(3));
+        std::cout << result << std::endl;
+    }
     else
     {
         if (command != "clone" && command != "init")
@@ -74,6 +88,9 @@ void ConsoleView::printHelp() const
 {
     std::cout << "git init" << std::endl;
     std::cout << "git register <name> <email>" << std::endl;
+    std::cout << "git add <path | .>" << std::endl;
+    std::cout << "git status" << std::endl;
+    std::cout << "git commit -m <message>" << std::endl;
     std::cout << "help" << std::endl;
     std::cout << "exit" << std::endl;
 }
@@ -104,4 +121,32 @@ void ConsoleView::run()
             std::cout << "Unexpected error: " << error.what() << std::endl;
         }
     }
+}
+
+void ConsoleView::printSection(const std::string &title, const MyArrayList<std::string> &items) const
+{
+    if (items.isEmpty())
+        return;
+    std::cout << title << ":" << std::endl;
+    for (int i = 0; i < items.size(); i++)
+        std::cout << "    " << items.get(i) << std::endl;
+}
+
+void ConsoleView::printStatus(const StatusReport &report) const
+{
+    if (report.branch.empty())
+        std::cout << "HEAD detached at " << report.detachedCommitId << std::endl;
+    else
+        std::cout << "On branch " << report.branch << std::endl;
+    if (report.mergeInProgress)
+        std::cout << "Merge in progress" << std::endl;
+
+    printSection("Staged", report.staged);
+    printSection("Modified", report.modified);
+    printSection("Deleted", report.deleted);
+    printSection("Untracked", report.untracked);
+
+    if (report.staged.isEmpty() && report.modified.isEmpty() &&
+        report.deleted.isEmpty() && report.untracked.isEmpty())
+        std::cout << "Working area clean" << std::endl;
 }

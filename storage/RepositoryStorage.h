@@ -8,6 +8,7 @@
 class RepositoryStorage : public IRepositoryStorage
 {
 private:
+    std::string workingArea;
     std::string root;
     FileManager files;
 
@@ -19,6 +20,28 @@ public:
     std::string repositoryPath() const override;
     Config loadConfig() const override;
     void saveConfig(const Config &config) override;
+
+    std::string readHead() const override;
+    bool hasMergeState() const override;
+
+    MyArrayList<std::string> branchNames() const override;
+    Branch loadBranch(const std::string &name) const override;
+    void saveBranch(const Branch &branch) override;
+
+    MyArrayList<std::string> commitIds() const override;
+    void loadCommit(const std::string &id, Commit &commit) const override;
+    void saveCommit(const Commit &commit) override;
+    void saveCommitFile(const std::string &commitId, const std::string &path, const std::string &content) override;
+
+    void loadStaging(StagingArea &staging) const override;
+    void saveStaging(const StagingArea &staging) override;
+    std::string readStagedFile(const std::string &path) const override;
+    void saveStagedFile(const std::string &path, const std::string &content) override;
+    void removeStagedFile(const std::string &path) override;
+    void clearStaging() override;
+
+    MyArrayList<std::string> workingFiles() const override;
+    std::string readWorkingFile(const std::string &path) const override;
 };
 
 #endif
