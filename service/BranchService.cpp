@@ -90,21 +90,7 @@ std::string BranchService::checkout(const std::string &target)
         result = "HEAD detached at " + to->id;
     }
 
-    switchFiles(from, to);
+    workspace.switchFiles(storage, from, to);
     storage.writeHead(head);
     return result;
-}
-
-void BranchService::switchFiles(const Commit *from, const Commit *to)
-{
-    MyArrayList<std::string> old = from->files.keys();
-    for (int i = 0; i < old.size(); i++)
-        storage.removeWorkingFile(old.get(i));
-
-    MyArrayList<std::string> paths = to->files.keys();
-    for (int i = 0; i < paths.size(); i++)
-    {
-        TrackedFile *file = to->files.find(paths.get(i));
-        storage.writeWorkingFile(file->path, storage.readCommitFile(file->sourceCommitId, file->path));
-    }
 }

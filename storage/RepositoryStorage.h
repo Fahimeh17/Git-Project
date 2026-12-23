@@ -15,6 +15,14 @@ private:
 public:
     explicit RepositoryStorage(const std::string &workingArea);
 
+    IRepositoryStorage *openAt(const std::string &folder) const override;
+    std::string absolutePath(const std::string &path) const override;
+    void changeWorkingArea(const std::string &folder) override;
+    bool isFolderFree() const override;
+
+    MyArrayList<PullRequest> loadPullRequests() const override;
+    void savePullRequest(const PullRequest &request) override;
+
     bool exists() const override;
     void createRepository() override;
     std::string repositoryPath() const override;

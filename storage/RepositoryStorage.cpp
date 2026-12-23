@@ -252,3 +252,47 @@ bool RepositoryStorage::workingFileExists(const std::string &path) const
 {
     return files.isFile(workingArea + "/" + path);
 }
+
+std::string RepositoryStorage::absolutePath(const std::string &path) const
+{
+    return files.absolute(workingArea, path);
+}
+
+IRepositoryStorage *RepositoryStorage::openAt(const std::string &folder) const
+{
+    return new RepositoryStorage(absolutePath(folder));
+}
+
+void RepositoryStorage::changeWorkingArea(const std::string &folder)
+{
+    workingArea = absolutePath(folder);
+    root = workingArea + "/.mygit";
+}
+
+bool RepositoryStorage::isFolderFree() const
+{
+    return files.isMissingOrEmpty(workingArea);
+}
+
+MyArrayList<PullRequest> RepositoryStorage::loadPullRequests() const
+{
+    MyArrayList<PullRequest> result;
+    for (int id = 1; files.isFile(root + "/pull-requests/" + std::to_string(id)); id++)
+    {
+        std::istringstream input(files.readText(root + "/pull-requests/" + std::to_string(id)));
+        PullRequest request;
+        request.id = id;
+        std::getline(input, request.status);
+        std::getline(input, request.source);
+        std::getline(input, request.target);
+        std::getline(input, request.title);
+        result.add(request);
+    }
+    return result;
+}
+
+void RepositoryStorage::savePullRequest(const PullRequest &request)
+{
+    files.writeText(root + "/pull-requests/" + std::to_string(request.id),
+                    request.status + "\n" + request.source + "\n" + request.target + "\n" + request.title + "\n");
+}

@@ -6,6 +6,7 @@
 #include "core/Commit.h"
 #include "core/Config.h"
 #include "core/MergeState.h"
+#include "core/PullRequest.h"
 #include "core/StagingArea.h"
 #include "datastructures/MyArrayList.h"
 
@@ -13,6 +14,14 @@ class IRepositoryStorage
 {
 public:
     virtual ~IRepositoryStorage() {}
+
+    virtual IRepositoryStorage *openAt(const std::string &folder) const = 0;
+    virtual std::string absolutePath(const std::string &path) const = 0;
+    virtual void changeWorkingArea(const std::string &folder) = 0;
+    virtual bool isFolderFree() const = 0;
+
+    virtual MyArrayList<PullRequest> loadPullRequests() const = 0;
+    virtual void savePullRequest(const PullRequest &request) = 0;
 
     virtual bool exists() const = 0;
     virtual void createRepository() = 0;

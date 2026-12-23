@@ -108,3 +108,26 @@ bool FileManager::removeIfEmpty(const std::string &path) const
         return false;
     return std::filesystem::remove(path, error);
 }
+
+std::string FileManager::absolute(const std::string &base, const std::string &path) const
+{
+    try
+    {
+        std::filesystem::path given(path);
+        if (given.is_relative())
+            given = std::filesystem::path(base) / given;
+        return std::filesystem::absolute(given).lexically_normal().generic_string();
+    }
+    catch (const std::exception &)
+    {
+        throw VcsException("Invalid path: " + path);
+    }
+}
+
+bool FileManager::isMissingOrEmpty(const std::string &path) const
+{
+    std::error_code error;
+    if (!std::filesystem::exists(path, error))
+        return true;
+    return std::filesystem::is_directory(path, error) && std::filesystem::is_empty(path, error);
+}

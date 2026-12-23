@@ -279,3 +279,20 @@ void WorkspaceService::applyVersion(const std::string &path, const TrackedFile *
         storage.writeWorkingFile(path, storage.readCommitFile(version->sourceCommitId, path));
     stageCurrent(path, head, staging);
 }
+
+void WorkspaceService::switchFiles(IRepositoryStorage &where, const Commit *from, const Commit *to)
+{
+    if (from != nullptr)
+    {
+        MyArrayList<std::string> old = from->files.keys();
+        for (int i = 0; i < old.size(); i++)
+            where.removeWorkingFile(old.get(i));
+    }
+
+    MyArrayList<std::string> paths = to->files.keys();
+    for (int i = 0; i < paths.size(); i++)
+    {
+        TrackedFile *file = to->files.find(paths.get(i));
+        where.writeWorkingFile(file->path, where.readCommitFile(file->sourceCommitId, file->path));
+    }
+}

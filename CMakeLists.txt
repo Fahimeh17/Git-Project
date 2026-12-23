@@ -15,6 +15,7 @@ add_executable(MyGit
     service/HistoryService.cpp
     service/BranchService.cpp
     service/MergeService.cpp
+    service/RemoteService.cpp
     algorithms/DiffEngine.cpp
     view/ConsoleView.cpp
 )

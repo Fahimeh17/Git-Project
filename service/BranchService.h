@@ -15,7 +15,6 @@ private:
     WorkspaceService &workspace;
 
     std::string lower(const std::string &text) const;
-    void switchFiles(const Commit *from, const Commit *to);
 
 public:
     BranchService(IRepositoryStorage &storage, RepositoryService &repository, WorkspaceService &workspace);

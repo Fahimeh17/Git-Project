@@ -21,6 +21,7 @@ public:
 
     std::string normalize(const std::string &path) const;
     void requireClean();
+    void switchFiles(IRepositoryStorage &where, const Commit *from, const Commit *to);
     void stageCurrent(const std::string &path, const Commit *head, StagingArea &staging);
     void applyVersion(const std::string &path, const TrackedFile *version, const Commit *head, StagingArea &staging);
     void add(const std::string &path);

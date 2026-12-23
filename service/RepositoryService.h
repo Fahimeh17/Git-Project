@@ -22,6 +22,7 @@ public:
     void registerUser(const std::string &name, const std::string &email);
     void requireRepository() const;
     Repository &open();
+    void reload();
     std::string currentBranch() const;
     std::string headCommitId();
     Commit *resolveCommit(const std::string &id);

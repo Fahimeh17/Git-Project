@@ -4,8 +4,9 @@
 #include "core/VcsException.h"
 
 ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,
-                         HistoryService &history, BranchService &branches, MergeService &merges)
-    : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges) {}
+                         HistoryService &history, BranchService &branches, MergeService &merges,
+                         RemoteService &remotes)
+    : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges), remotes(remotes) {}
 
 MyArrayList<std::string> ConsoleView::split(const std::string &line) const
 {
@@ -139,6 +140,29 @@ void ConsoleView::execute(const MyArrayList<std::string> &words)
         std::string result = commits.revert(words.get(2));
         std::cout << result << std::endl;
     }
+    else if (command == "remote" && words.size() == 3)
+    {
+        remotes.setRemote(words.get(2));
+    }
+    else if (command == "clone" && words.size() == 4)
+    {
+        std::string result = remotes.clone(words.get(2), words.get(3));
+        std::cout << "Cloned into " << result << std::endl;
+    }
+    else if (command == "push" && words.size() == 3)
+    {
+        std::string result = remotes.push(words.get(2));
+        std::cout << result << std::endl;
+    }
+    else if (command == "pull" && words.size() == 3)
+    {
+        std::string result = remotes.pull(words.get(2));
+        std::cout << result << std::endl;
+    }
+    else if (command == "pull-request")
+    {
+        executePullRequest(words);
+    }
     else
     {
         if (command != "clone" && command != "init")
@@ -166,6 +190,12 @@ void ConsoleView::printHelp() const
     std::cout << "git merge --abort" << std::endl;
     std::cout << "git conflict resolve <file_path> --use <ours | theirs | manual>" << std::endl;
     std::cout << "git revert <commit_id>" << std::endl;
+    std::cout << "git remote <remote_path>" << std::endl;
+    std::cout << "git clone <remote_path> <local_path>" << std::endl;
+    std::cout << "git push <branch>" << std::endl;
+    std::cout << "git pull <branch>" << std::endl;
+    std::cout << "git pull-request <source> <target> -m <title>" << std::endl;
+    std::cout << "git pull-request --list | --accept <id> | --reject <id>" << std::endl;
     std::cout << "help" << std::endl;
     std::cout << "exit" << std::endl;
 }
@@ -230,4 +260,31 @@ void ConsoleView::printLines(const MyArrayList<std::string> &lines) const
 {
     for (int i = 0; i < lines.size(); i++)
         std::cout << lines.get(i) << std::endl;
+}
+
+void ConsoleView::executePullRequest(const MyArrayList<std::string> &words)
+{
+    if (words.size() == 3 && words.get(2) == "--list")
+    {
+        printLines(remotes.listRequests());
+    }
+    else if (words.size() == 4 && words.get(2) == "--accept")
+    {
+        remotes.acceptRequest(words.get(3));
+        std::cout << "Pull request merged" << std::endl;
+    }
+    else if (words.size() == 4 && words.get(2) == "--reject")
+    {
+        remotes.rejectRequest(words.get(3));
+        std::cout << "Pull request rejected" << std::endl;
+    }
+    else if (words.size() == 6 && words.get(4) == "-m")
+    {
+        int id = remotes.createRequest(words.get(2), words.get(3), words.get(5));
+        std::cout << "Created pull request #" << id << std::endl;
+    }
+    else
+    {
+        throw VcsException("Wrong syntax. Type help");
+    }
 }

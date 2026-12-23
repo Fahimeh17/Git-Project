@@ -4,6 +4,7 @@
 #include "service/CommitService.h"
 #include "service/HistoryService.h"
 #include "service/MergeService.h"
+#include "service/RemoteService.h"
 #include "service/RepositoryService.h"
 #include "service/WorkspaceService.h"
 #include "storage/FileManager.h"
@@ -28,7 +29,8 @@ int main(int argc, char *argv[])
     HistoryService history(repository);
     BranchService branches(storage, repository, workspace);
     MergeService merges(storage, repository, workspace, commits);
-    ConsoleView view(repository, workspace, commits, history, branches, merges);
+    RemoteService remotes(storage, repository, workspace);
+    ConsoleView view(repository, workspace, commits, history, branches, merges, remotes);
     view.run();
     return 0;
 }

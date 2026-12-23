@@ -66,11 +66,22 @@ void RepositoryService::loadBranches()
         {
             Branch branch = storage.loadBranch(waiting.get(i));
             if (branch.parentName.empty())
+            {
                 repository.branches.addRoot(branch.name);
+            }
             else if (repository.branches.find(branch.parentName) != nullptr)
+            {
+                std::string id = repository.refs.get(branch.parentName);
+                while (!id.empty() && id != branch.forkCommitId && repository.findCommit(id) != nullptr)
+                    id = repository.findCommit(id)->parentHash;
+                if (id != branch.forkCommitId)
+                    branch.forkCommitId = "";
                 repository.branches.addBranch(branch.name, branch.parentName, branch.forkCommitId);
+            }
             else
+            {
                 continue;
+            }
 
             repository.refs.put(branch.name, branch.headCommitId);
             MyArrayList<std::string> chain;
@@ -127,4 +138,9 @@ Commit *RepositoryService::resolveCommit(const std::string &id)
         }
     }
     return found;
+}
+
+void RepositoryService::reload()
+{
+    loaded = false;
 }

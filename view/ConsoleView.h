@@ -7,6 +7,7 @@
 #include "service/CommitService.h"
 #include "service/HistoryService.h"
 #include "service/MergeService.h"
+#include "service/RemoteService.h"
 #include "service/RepositoryService.h"
 #include "service/WorkspaceService.h"
 
@@ -19,6 +20,9 @@ private:
     HistoryService &history;
     BranchService &branches;
     MergeService &merges;
+    RemoteService &remotes;
+
+    void executePullRequest(const MyArrayList<std::string> &words);
 
     MyArrayList<std::string> split(const std::string &line) const;
     void execute(const MyArrayList<std::string> &words);
@@ -29,7 +33,8 @@ private:
 
 public:
     ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,
-                HistoryService &history, BranchService &branches, MergeService &merges);
+                HistoryService &history, BranchService &branches, MergeService &merges,
+                RemoteService &remotes);
     void run();
 };
 
