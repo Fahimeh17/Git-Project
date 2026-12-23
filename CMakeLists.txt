@@ -4,5 +4,5 @@ project(MyGit CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(MyGit main.cpp)
+add_executable(MyGit main.cpp algorithms/Hasher.cpp)
 target_include_directories(MyGit PRIVATE ${CMAKE_SOURCE_DIR})
