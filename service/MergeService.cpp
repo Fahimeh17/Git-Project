@@ -2,6 +2,7 @@
 
 #include "algorithms/DiffEngine.h"
 #include "core/VcsException.h"
+#include "service/TextLines.h"
 #include "datastructures/MyHashMap.h"
 
 MergeService::MergeService(IRepositoryStorage &storage, RepositoryService &repository,
@@ -41,7 +42,7 @@ std::string MergeService::finish(const std::string &sourceBranch)
     return commits.createCommit("Merge branch '" + sourceBranch + "' into '" + repository.currentBranch() + "'");
 }
 
-MyArrayList<std::string> MergeService::merge(const std::string &sourceBranch)
+std::string MergeService::merge(const std::string &sourceBranch)
 {
     Repository &repo = repository.open();
     workspace.requireClean();
@@ -62,7 +63,7 @@ MyArrayList<std::string> MergeService::merge(const std::string &sourceBranch)
     if (baseId == sourceId)
     {
         lines.add("Already up to date");
-        return lines;
+        return joinLines(lines);
     }
 
     const Commit *target = repo.findCommit(targetId);
@@ -123,7 +124,7 @@ MyArrayList<std::string> MergeService::merge(const std::string &sourceBranch)
         lines.add(finish(sourceBranch));
     else
         lines.add("Merge stopped; resolve conflicts with \"git conflict resolve\"");
-    return lines;
+    return joinLines(lines);
 }
 
 std::string MergeService::resolve(const std::string &path, const std::string &choice)

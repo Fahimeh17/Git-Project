@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include "core/VcsException.h"
+#include "service/TextLines.h"
 
 BranchService::BranchService(IRepositoryStorage &storage, RepositoryService &repository, WorkspaceService &workspace)
     : storage(storage), repository(repository), workspace(workspace) {}
@@ -50,7 +51,7 @@ void BranchService::create(const std::string &name)
     repo.refs.put(name, head);
 }
 
-MyArrayList<std::string> BranchService::list()
+std::string BranchService::list()
 {
     Repository &repo = repository.open();
     if (repository.headCommitId().empty())
@@ -60,7 +61,7 @@ MyArrayList<std::string> BranchService::list()
     MyArrayList<std::string> names = repo.branches.names();
     for (int i = 0; i < names.size(); i++)
         names.set(i, (names.get(i) == current ? "* " : "  ") + names.get(i));
-    return names;
+    return joinLines(names);
 }
 
 std::string BranchService::checkout(const std::string &target)

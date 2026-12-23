@@ -2,7 +2,6 @@
 #define CONSOLEVIEW_H
 
 #include <string>
-#include "datastructures/MyArrayList.h"
 #include "service/BranchService.h"
 #include "service/CommitService.h"
 #include "service/HistoryService.h"
@@ -22,14 +21,13 @@ private:
     MergeService &merges;
     RemoteService &remotes;
 
-    void executePullRequest(const MyArrayList<std::string> &words);
+    void executePullRequest(const std::string words[], int count);
 
-    MyArrayList<std::string> split(const std::string &line) const;
-    void execute(const MyArrayList<std::string> &words);
+    static const int maxWords = 8;
+
+    int split(const std::string &line, std::string words[]) const;
+    void execute(const std::string words[], int count);
     void printHelp() const;
-    void printLines(const MyArrayList<std::string> &lines) const;
-    void printStatus(const StatusReport &report) const;
-    void printSection(const std::string &title, const MyArrayList<std::string> &items) const;
 
 public:
     ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,

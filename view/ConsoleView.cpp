@@ -8,24 +8,33 @@ ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &worksp
                          RemoteService &remotes)
     : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges), remotes(remotes) {}
 
-MyArrayList<std::string> ConsoleView::split(const std::string &line) const
+int ConsoleView::split(const std::string &line, std::string words[]) const
 {
-    MyArrayList<std::string> words;
+    int count = 0;
     std::string current;
     bool insideQuotes = false;
     bool started = false;
 
-    for (char c : line)
+    for (std::size_t i = 0; i <= line.size(); i++)
     {
-        if (c == '"')
+        bool end = i == line.size();
+        char c = end ? ' ' : line[i];
+        if (c == '"' && !end)
         {
             insideQuotes = !insideQuotes;
             started = true;
         }
-        else if (!insideQuotes && (c == ' ' || c == '\t' || c == '\r'))
+        else if (end || (!insideQuotes && (c == ' ' || c == '\t' || c == '\r')))
         {
+            if (end && insideQuotes)
+                throw VcsException("Missing closing quote");
             if (started)
-                words.add(current);
+            {
+                if (count == maxWords)
+                    throw VcsException("Too many arguments. Type help");
+                words[count] = current;
+                count++;
+            }
             current.clear();
             started = false;
         }
@@ -35,133 +44,128 @@ MyArrayList<std::string> ConsoleView::split(const std::string &line) const
             started = true;
         }
     }
-
-    if (insideQuotes)
-        throw VcsException("Missing closing quote");
-    if (started)
-        words.add(current);
-    return words;
+    return count;
 }
 
-void ConsoleView::execute(const MyArrayList<std::string> &words)
+void ConsoleView::execute(const std::string words[], int count)
 {
-    if (words.size() == 1 && words.get(0) == "help")
+    if (count == 1 && words[0] == "help")
     {
         printHelp();
         return;
     }
-    if (words.size() < 2 || words.get(0) != "git")
+    if (count < 2 || words[0] != "git")
         throw VcsException("Unknown command. Type help");
 
-    const std::string &command = words.get(1);
+    const std::string &command = words[1];
 
-    if (command == "init" && words.size() == 2)
+    if (command == "init" && count == 2)
     {
         std::string path = repository.init();
         std::cout << "Initialized empty repository in " << path << std::endl;
     }
-    else if (command == "register" && words.size() == 4)
+    else if (command == "register" && count == 4)
     {
-        repository.registerUser(words.get(2), words.get(3));
-        std::cout << "Author set to " << words.get(2) << " <" << words.get(3) << ">" << std::endl;
+        repository.registerUser(words[2], words[3]);
+        std::cout << "Author set to " << words[2] << " <" << words[3] << ">" << std::endl;
     }
-    else if (command == "add" && words.size() == 3)
+    else if (command == "add" && count == 3)
     {
-        workspace.add(words.get(2));
+        workspace.add(words[2]);
     }
-    else if (command == "status" && words.size() == 2)
+    else if (command == "status" && count == 2)
     {
-        printStatus(workspace.status());
+        std::cout << workspace.statusText() << std::endl;
     }
-    else if (command == "commit" && words.size() == 4 && words.get(2) == "-m")
+    else if (command == "commit" && count == 4 && words[2] == "-m")
     {
-        std::string result = commits.commit(words.get(3));
+        std::string result = commits.commit(words[3]);
         std::cout << result << std::endl;
     }
-    else if (command == "rm" && words.size() == 3)
+    else if (command == "rm" && count == 3)
     {
-        workspace.removeFile(words.get(2));
+        workspace.removeFile(words[2]);
     }
-    else if (command == "ls-files" && words.size() == 2)
+    else if (command == "ls-files" && count == 2)
     {
-        MyArrayList<std::string> tracked = workspace.listFiles();
-        for (int i = 0; i < tracked.size(); i++)
-            std::cout << tracked.get(i) << std::endl;
+        std::string tracked = workspace.listFiles();
+        if (!tracked.empty())
+            std::cout << tracked << std::endl;
     }
-    else if (command == "restore" && words.size() == 3 && words.get(2) != "--staged")
+    else if (command == "restore" && count == 3 && words[2] != "--staged")
     {
-        workspace.restore(words.get(2));
+        workspace.restore(words[2]);
     }
-    else if (command == "restore" && words.size() == 4 && words.get(2) == "--staged")
+    else if (command == "restore" && count == 4 && words[2] == "--staged")
     {
-        workspace.unstage(words.get(3));
+        workspace.unstage(words[3]);
     }
-    else if (command == "log" && words.size() == 2)
+    else if (command == "log" && count == 2)
     {
-        printLines(history.log());
+        std::cout << history.log() << std::endl;
     }
-    else if (command == "show" && words.size() == 3)
+    else if (command == "show" && count == 3)
     {
-        printLines(history.show(words.get(2)));
+        std::cout << history.show(words[2]) << std::endl;
     }
-    else if (command == "search" && words.size() == 3)
+    else if (command == "search" && count == 3)
     {
-        printLines(history.search(words.get(2)));
+        std::cout << history.search(words[2]) << std::endl;
     }
-    else if (command == "branch" && words.size() == 2)
+    else if (command == "branch" && count == 2)
     {
-        printLines(branches.list());
+        std::cout << branches.list() << std::endl;
     }
-    else if (command == "branch" && words.size() == 3)
+    else if (command == "branch" && count == 3)
     {
-        branches.create(words.get(2));
+        branches.create(words[2]);
     }
-    else if (command == "checkout" && words.size() == 3)
+    else if (command == "checkout" && count == 3)
     {
-        std::string result = branches.checkout(words.get(2));
+        std::string result = branches.checkout(words[2]);
         std::cout << result << std::endl;
     }
-    else if (command == "merge" && words.size() == 3 && words.get(2) == "--abort")
+    else if (command == "merge" && count == 3 && words[2] == "--abort")
     {
         merges.abort();
         std::cout << "Merge aborted" << std::endl;
     }
-    else if (command == "merge" && words.size() == 3)
+    else if (command == "merge" && count == 3)
     {
-        printLines(merges.merge(words.get(2)));
+        std::cout << merges.merge(words[2]) << std::endl;
     }
-    else if (command == "conflict" && words.size() == 6 && words.get(2) == "resolve" && words.get(4) == "--use")
+    else if (command == "conflict" && count == 6 && words[2] == "resolve" && words[4] == "--use")
     {
-        std::string result = merges.resolve(words.get(3), words.get(5));
+        std::string result = merges.resolve(words[3], words[5]);
         std::cout << result << std::endl;
     }
-    else if (command == "revert" && words.size() == 3)
+    else if (command == "revert" && count == 3)
     {
-        std::string result = commits.revert(words.get(2));
+        std::string result = commits.revert(words[2]);
         std::cout << result << std::endl;
     }
-    else if (command == "remote" && words.size() == 3)
+    else if (command == "remote" && count == 3)
     {
-        remotes.setRemote(words.get(2));
+        remotes.setRemote(words[2]);
     }
-    else if (command == "clone" && words.size() == 4)
+    else if (command == "clone" && count == 4)
     {
-        std::string result = remotes.clone(words.get(2), words.get(3));
+        std::string result = remotes.clone(words[2], words[3]);
         std::cout << "Cloned into " << result << std::endl;
     }
-    else if (command == "push" && words.size() == 3)
+    else if (command == "push" && count == 3)
     {
-        std::string result = remotes.push(words.get(2));
+        std::string result = remotes.push(words[2]);
         std::cout << result << std::endl;
     }
-    else if (command == "pull" && words.size() == 3)
+    else if (command == "pull" && count == 3)
     {
-        std::string result = remotes.pull(words.get(2));
+        std::string result = remotes.pull(words[2]);
         std::cout << result << std::endl;
     }
     else if (command == "pull-request")
     {
-        executePullRequest(words);
+        executePullRequest(words, count);
     }
     else
     {
@@ -210,12 +214,13 @@ void ConsoleView::run()
             break;
         try
         {
-            MyArrayList<std::string> words = split(line);
-            if (words.isEmpty())
+            std::string words[maxWords];
+            int count = split(line, words);
+            if (count == 0)
                 continue;
-            if (words.size() == 1 && words.get(0) == "exit")
+            if (count == 1 && words[0] == "exit")
                 break;
-            execute(words);
+            execute(words, count);
         }
         catch (const VcsException &error)
         {
@@ -228,59 +233,25 @@ void ConsoleView::run()
     }
 }
 
-void ConsoleView::printSection(const std::string &title, const MyArrayList<std::string> &items) const
+void ConsoleView::executePullRequest(const std::string words[], int count)
 {
-    if (items.isEmpty())
-        return;
-    std::cout << title << ":" << std::endl;
-    for (int i = 0; i < items.size(); i++)
-        std::cout << "    " << items.get(i) << std::endl;
-}
-
-void ConsoleView::printStatus(const StatusReport &report) const
-{
-    if (report.branch.empty())
-        std::cout << "HEAD detached at " << report.detachedCommitId << std::endl;
-    else
-        std::cout << "On branch " << report.branch << std::endl;
-    if (report.mergeInProgress)
-        std::cout << "Merge in progress" << std::endl;
-
-    printSection("Staged", report.staged);
-    printSection("Modified", report.modified);
-    printSection("Deleted", report.deleted);
-    printSection("Untracked", report.untracked);
-
-    if (report.staged.isEmpty() && report.modified.isEmpty() &&
-        report.deleted.isEmpty() && report.untracked.isEmpty())
-        std::cout << "Working area clean" << std::endl;
-}
-
-void ConsoleView::printLines(const MyArrayList<std::string> &lines) const
-{
-    for (int i = 0; i < lines.size(); i++)
-        std::cout << lines.get(i) << std::endl;
-}
-
-void ConsoleView::executePullRequest(const MyArrayList<std::string> &words)
-{
-    if (words.size() == 3 && words.get(2) == "--list")
+    if (count == 3 && words[2] == "--list")
     {
-        printLines(remotes.listRequests());
+        std::cout << remotes.listRequests() << std::endl;
     }
-    else if (words.size() == 4 && words.get(2) == "--accept")
+    else if (count == 4 && words[2] == "--accept")
     {
-        remotes.acceptRequest(words.get(3));
+        remotes.acceptRequest(words[3]);
         std::cout << "Pull request merged" << std::endl;
     }
-    else if (words.size() == 4 && words.get(2) == "--reject")
+    else if (count == 4 && words[2] == "--reject")
     {
-        remotes.rejectRequest(words.get(3));
+        remotes.rejectRequest(words[3]);
         std::cout << "Pull request rejected" << std::endl;
     }
-    else if (words.size() == 6 && words.get(4) == "-m")
+    else if (count == 6 && words[4] == "-m")
     {
-        int id = remotes.createRequest(words.get(2), words.get(3), words.get(5));
+        int id = remotes.createRequest(words[2], words[3], words[5]);
         std::cout << "Created pull request #" << id << std::endl;
     }
     else

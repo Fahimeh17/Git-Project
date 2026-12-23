@@ -3,6 +3,7 @@
 #include <filesystem>
 #include "algorithms/Hasher.h"
 #include "core/VcsException.h"
+#include "service/TextLines.h"
 #include "datastructures/MyHashMap.h"
 
 WorkspaceService::WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository)
@@ -186,7 +187,7 @@ void WorkspaceService::removeFile(const std::string &path)
     storage.saveStaging(staging);
 }
 
-MyArrayList<std::string> WorkspaceService::listFiles()
+std::string WorkspaceService::listFiles()
 {
     Repository &repo = repository.open();
     const Commit *head = repo.findCommit(repository.headCommitId());
@@ -210,7 +211,7 @@ MyArrayList<std::string> WorkspaceService::listFiles()
         else
             tracked.insert(staged.get(i), true);
     }
-    return tracked.keys();
+    return joinLines(tracked.keys());
 }
 
 void WorkspaceService::restore(const std::string &path)
@@ -295,4 +296,32 @@ void WorkspaceService::switchFiles(IRepositoryStorage &where, const Commit *from
         TrackedFile *file = to->files.find(paths.get(i));
         where.writeWorkingFile(file->path, where.readCommitFile(file->sourceCommitId, file->path));
     }
+}
+
+std::string WorkspaceService::statusText()
+{
+    StatusReport report = status();
+    MyArrayList<std::string> lines;
+    if (report.branch.empty())
+        lines.add("HEAD detached at " + report.detachedCommitId);
+    else
+        lines.add("On branch " + report.branch);
+    if (report.mergeInProgress)
+        lines.add("Merge in progress");
+
+    const MyArrayList<std::string> *sections[4] = {&report.staged, &report.modified, &report.deleted, &report.untracked};
+    const std::string titles[4] = {"Staged", "Modified", "Deleted", "Untracked"};
+    bool clean = true;
+    for (int i = 0; i < 4; i++)
+    {
+        if (sections[i]->isEmpty())
+            continue;
+        clean = false;
+        lines.add(titles[i] + ":");
+        for (int j = 0; j < sections[i]->size(); j++)
+            lines.add("    " + sections[i]->get(j));
+    }
+    if (clean)
+        lines.add("Working area clean");
+    return joinLines(lines);
 }

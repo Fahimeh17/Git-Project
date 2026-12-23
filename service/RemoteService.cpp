@@ -1,6 +1,7 @@
 #include "service/RemoteService.h"
 
 #include "core/VcsException.h"
+#include "service/TextLines.h"
 
 RemoteService::RemoteService(IRepositoryStorage &storage, RepositoryService &repository, WorkspaceService &workspace)
     : storage(storage), repository(repository), workspace(workspace) {}
@@ -227,7 +228,7 @@ int RemoteService::createRequest(const std::string &source, const std::string &t
     return request.id;
 }
 
-MyArrayList<std::string> RemoteService::listRequests()
+std::string RemoteService::listRequests()
 {
     std::unique_ptr<IRepositoryStorage> remote = requireRemote();
     MyArrayList<PullRequest> requests = remote->loadPullRequests();
@@ -240,7 +241,7 @@ MyArrayList<std::string> RemoteService::listRequests()
     }
     if (lines.isEmpty())
         lines.add("No pull requests");
-    return lines;
+    return joinLines(lines);
 }
 
 PullRequest RemoteService::findOpenRequest(const IRepositoryStorage &remote, const std::string &id) const

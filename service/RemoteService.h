@@ -32,7 +32,7 @@ public:
     std::string pull(const std::string &branchName);
 
     int createRequest(const std::string &source, const std::string &target, const std::string &title);
-    MyArrayList<std::string> listRequests();
+    std::string listRequests();
     void rejectRequest(const std::string &id);
     void acceptRequest(const std::string &id);
 };

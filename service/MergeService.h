@@ -25,7 +25,7 @@ public:
     MergeService(IRepositoryStorage &storage, RepositoryService &repository,
                  WorkspaceService &workspace, CommitService &commits);
 
-    MyArrayList<std::string> merge(const std::string &sourceBranch);
+    std::string merge(const std::string &sourceBranch);
     std::string resolve(const std::string &path, const std::string &choice);
     void abort();
 };

@@ -26,8 +26,9 @@ public:
     void applyVersion(const std::string &path, const TrackedFile *version, const Commit *head, StagingArea &staging);
     void add(const std::string &path);
     StatusReport status();
+    std::string statusText();
     void removeFile(const std::string &path);
-    MyArrayList<std::string> listFiles();
+    std::string listFiles();
     void restore(const std::string &path);
     void unstage(const std::string &path);
 };

@@ -20,7 +20,7 @@ public:
     BranchService(IRepositoryStorage &storage, RepositoryService &repository, WorkspaceService &workspace);
 
     void create(const std::string &name);
-    MyArrayList<std::string> list();
+    std::string list();
     std::string checkout(const std::string &target);
 };
 

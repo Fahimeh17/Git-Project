@@ -2,6 +2,7 @@
 
 #include <ctime>
 #include "core/VcsException.h"
+#include "service/TextLines.h"
 #include "datastructures/MyPriorityQueue.h"
 
 namespace
@@ -39,7 +40,7 @@ std::string HistoryService::describe(const Commit &commit) const
            formatTime(commit.timestamp) + "\n    " + commit.message;
 }
 
-MyArrayList<std::string> HistoryService::log()
+std::string HistoryService::log()
 {
     Repository &repo = repository.open();
     MyArrayList<std::string> lines;
@@ -82,10 +83,10 @@ MyArrayList<std::string> HistoryService::log()
 
     if (lines.isEmpty())
         lines.add("No commits yet");
-    return lines;
+    return joinLines(lines);
 }
 
-MyArrayList<std::string> HistoryService::show(const std::string &id)
+std::string HistoryService::show(const std::string &id)
 {
     Commit *commit = repository.resolveCommit(id);
     if (commit == nullptr)
@@ -110,10 +111,10 @@ MyArrayList<std::string> HistoryService::show(const std::string &id)
             if (commit->files.find(old.get(i)) == nullptr)
                 lines.add("deleted:  " + old.get(i));
     }
-    return lines;
+    return joinLines(lines);
 }
 
-MyArrayList<std::string> HistoryService::search(const std::string &keyword)
+std::string HistoryService::search(const std::string &keyword)
 {
     if (keyword.empty())
         throw VcsException("Keyword cannot be empty");
@@ -140,5 +141,5 @@ MyArrayList<std::string> HistoryService::search(const std::string &keyword)
         lines.add(describe(*queue.pop().commit));
     if (lines.isEmpty())
         lines.add("No matching commits");
-    return lines;
+    return joinLines(lines);
 }

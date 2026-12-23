@@ -16,9 +16,9 @@ private:
 public:
     explicit HistoryService(RepositoryService &repository);
 
-    MyArrayList<std::string> log();
-    MyArrayList<std::string> show(const std::string &id);
-    MyArrayList<std::string> search(const std::string &keyword);
+    std::string log();
+    std::string show(const std::string &id);
+    std::string search(const std::string &keyword);
 };
 
 #endif

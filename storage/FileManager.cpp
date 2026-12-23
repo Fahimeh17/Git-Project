@@ -4,7 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <system_error>
-#include "core/VcsException.h"
+#include "core/StorageException.h"
 
 bool FileManager::isDirectory(const std::string &path) const
 {
@@ -23,14 +23,14 @@ void FileManager::createDirectories(const std::string &path) const
     std::error_code error;
     std::filesystem::create_directories(path, error);
     if (error)
-        throw VcsException("Cannot create folder: " + path);
+        throw StorageException("Cannot create folder: " + path);
 }
 
 std::string FileManager::readText(const std::string &path) const
 {
     std::ifstream file(path, std::ios::binary);
     if (!file)
-        throw VcsException("Cannot read file: " + path);
+        throw StorageException("Cannot read file: " + path);
     return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
 }
 
@@ -41,11 +41,11 @@ void FileManager::writeText(const std::string &path, const std::string &content)
         createDirectories(parent.string());
     std::ofstream file(path, std::ios::binary | std::ios::trunc);
     if (!file)
-        throw VcsException("Cannot write file: " + path);
+        throw StorageException("Cannot write file: " + path);
     file << content;
     file.close();
     if (!file)
-        throw VcsException("Cannot write file: " + path);
+        throw StorageException("Cannot write file: " + path);
 }
 
 MyArrayList<std::string> FileManager::listFiles(const std::string &path) const
@@ -64,7 +64,7 @@ MyArrayList<std::string> FileManager::listFiles(const std::string &path) const
     }
     catch (const std::exception &)
     {
-        throw VcsException("Cannot read folder: " + path);
+        throw StorageException("Cannot read folder: " + path);
     }
     return result;
 }
@@ -80,7 +80,7 @@ MyArrayList<std::string> FileManager::listFolders(const std::string &path) const
     }
     catch (const std::exception &)
     {
-        throw VcsException("Cannot read folder: " + path);
+        throw StorageException("Cannot read folder: " + path);
     }
     return result;
 }
@@ -90,7 +90,7 @@ void FileManager::removeFile(const std::string &path) const
     std::error_code error;
     std::filesystem::remove(path, error);
     if (error)
-        throw VcsException("Cannot delete file: " + path);
+        throw StorageException("Cannot delete file: " + path);
 }
 
 void FileManager::removeFolder(const std::string &path) const
@@ -98,7 +98,7 @@ void FileManager::removeFolder(const std::string &path) const
     std::error_code error;
     std::filesystem::remove_all(path, error);
     if (error)
-        throw VcsException("Cannot delete folder: " + path);
+        throw StorageException("Cannot delete folder: " + path);
 }
 
 bool FileManager::removeIfEmpty(const std::string &path) const
@@ -120,7 +120,7 @@ std::string FileManager::absolute(const std::string &base, const std::string &pa
     }
     catch (const std::exception &)
     {
-        throw VcsException("Invalid path: " + path);
+        throw StorageException("Invalid path: " + path);
     }
 }
 
