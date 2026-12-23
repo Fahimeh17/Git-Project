@@ -1,22 +1,24 @@
 #include <iostream>
-#include "algorithms/Hasher.h"
-#include "core/Branch.h"
-#include "core/Config.h"
-#include "core/StagingArea.h"
+#include <string>
+#include "service/RepositoryService.h"
+#include "storage/FileManager.h"
+#include "storage/RepositoryStorage.h"
+#include "view/ConsoleView.h"
 
-int main()
+int main(int argc, char *argv[])
 {
-    std::cout << Hasher::hashBlob("") << std::endl;
-    std::cout << Hasher::hashBlob("hello\n") << std::endl;
+    std::string workingArea = argc > 1 ? argv[1] : ".";
 
-    StagingArea staging;
-    staging.put(StagedEntry("b.txt", Hasher::hashBlob("b"), ChangeType::Added));
-    staging.put(StagedEntry("a.txt", Hasher::hashBlob("a"), ChangeType::Added));
-    std::cout << staging.paths().get(0) << std::endl;
+    FileManager files;
+    if (!files.isDirectory(workingArea))
+    {
+        std::cout << "Error: folder not found: " << workingArea << std::endl;
+        return 1;
+    }
 
-    Commit commit;
-    commit.message = "first";
-    commit.files.insert("a.txt", TrackedFile("a.txt", Hasher::hashBlob("a"), ""));
-    std::cout << Hasher::hashCommit(commit).size() << std::endl;
+    RepositoryStorage storage(workingArea);
+    RepositoryService repository(storage);
+    ConsoleView view(repository);
+    view.run();
     return 0;
 }
