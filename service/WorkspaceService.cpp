@@ -167,3 +167,87 @@ StatusReport WorkspaceService::status()
 
     return report;
 }
+
+void WorkspaceService::removeFile(const std::string &path)
+{
+    Repository &repo = repository.open();
+    std::string target = normalize(path);
+    const Commit *head = repo.findCommit(repository.headCommitId());
+
+    StagingArea staging;
+    storage.loadStaging(staging);
+    bool committed = head != nullptr && head->files.find(target) != nullptr;
+
+    if (!committed && staging.find(target) == nullptr)
+        throw VcsException("File is not tracked: " + path);
+
+    storage.removeWorkingFile(target);
+    stageMissing(target, head, staging);
+    storage.saveStaging(staging);
+}
+
+MyArrayList<std::string> WorkspaceService::listFiles()
+{
+    Repository &repo = repository.open();
+    const Commit *head = repo.findCommit(repository.headCommitId());
+
+    StagingArea staging;
+    storage.loadStaging(staging);
+
+    AVLTree<bool> tracked;
+    if (head != nullptr)
+    {
+        MyArrayList<std::string> committed = head->files.keys();
+        for (int i = 0; i < committed.size(); i++)
+            tracked.insert(committed.get(i), true);
+    }
+
+    MyArrayList<std::string> staged = staging.paths();
+    for (int i = 0; i < staged.size(); i++)
+    {
+        if (staging.find(staged.get(i))->type == ChangeType::Deleted)
+            tracked.remove(staged.get(i));
+        else
+            tracked.insert(staged.get(i), true);
+    }
+    return tracked.keys();
+}
+
+void WorkspaceService::restore(const std::string &path)
+{
+    Repository &repo = repository.open();
+    std::string target = normalize(path);
+    const Commit *head = repo.findCommit(repository.headCommitId());
+
+    StagingArea staging;
+    storage.loadStaging(staging);
+    StagedEntry *entry = staging.find(target);
+
+    if (entry != nullptr)
+    {
+        if (entry->type == ChangeType::Deleted)
+            throw VcsException("Deletion is staged, run git restore --staged first");
+        storage.writeWorkingFile(target, storage.readStagedFile(target));
+        return;
+    }
+
+    TrackedFile *file = head == nullptr ? nullptr : head->files.find(target);
+    if (file == nullptr)
+        throw VcsException("File is not tracked: " + path);
+    storage.writeWorkingFile(target, storage.readCommitFile(file->sourceCommitId, target));
+}
+
+void WorkspaceService::unstage(const std::string &path)
+{
+    repository.open();
+    std::string target = normalize(path);
+
+    StagingArea staging;
+    storage.loadStaging(staging);
+    if (staging.find(target) == nullptr)
+        throw VcsException("File is not staged: " + path);
+
+    staging.remove(target);
+    storage.removeStagedFile(target);
+    storage.saveStaging(staging);
+}

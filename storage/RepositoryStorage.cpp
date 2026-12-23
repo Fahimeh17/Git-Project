@@ -192,3 +192,18 @@ std::string RepositoryStorage::readWorkingFile(const std::string &path) const
 {
     return files.readText(workingArea + "/" + path);
 }
+
+void RepositoryStorage::writeWorkingFile(const std::string &path, const std::string &content)
+{
+    files.writeText(workingArea + "/" + path, content);
+}
+
+void RepositoryStorage::removeWorkingFile(const std::string &path)
+{
+    files.removeFile(workingArea + "/" + path);
+}
+
+std::string RepositoryStorage::readCommitFile(const std::string &commitId, const std::string &path) const
+{
+    return files.readText(root + "/commits/" + commitId + "/files/" + path);
+}

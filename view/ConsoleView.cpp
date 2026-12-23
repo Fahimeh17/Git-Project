@@ -76,6 +76,24 @@ void ConsoleView::execute(const MyArrayList<std::string> &words)
         std::string result = commits.commit(words.get(3));
         std::cout << result << std::endl;
     }
+    else if (command == "rm" && words.size() == 3)
+    {
+        workspace.removeFile(words.get(2));
+    }
+    else if (command == "ls-files" && words.size() == 2)
+    {
+        MyArrayList<std::string> tracked = workspace.listFiles();
+        for (int i = 0; i < tracked.size(); i++)
+            std::cout << tracked.get(i) << std::endl;
+    }
+    else if (command == "restore" && words.size() == 3 && words.get(2) != "--staged")
+    {
+        workspace.restore(words.get(2));
+    }
+    else if (command == "restore" && words.size() == 4 && words.get(2) == "--staged")
+    {
+        workspace.unstage(words.get(3));
+    }
     else
     {
         if (command != "clone" && command != "init")
@@ -91,6 +109,9 @@ void ConsoleView::printHelp() const
     std::cout << "git add <path | .>" << std::endl;
     std::cout << "git status" << std::endl;
     std::cout << "git commit -m <message>" << std::endl;
+    std::cout << "git rm <file_path>" << std::endl;
+    std::cout << "git ls-files" << std::endl;
+    std::cout << "git restore [--staged] <file_path>" << std::endl;
     std::cout << "help" << std::endl;
     std::cout << "exit" << std::endl;
 }

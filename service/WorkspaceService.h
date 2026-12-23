@@ -22,6 +22,10 @@ public:
 
     void add(const std::string &path);
     StatusReport status();
+    void removeFile(const std::string &path);
+    MyArrayList<std::string> listFiles();
+    void restore(const std::string &path);
+    void unstage(const std::string &path);
 };
 
 #endif

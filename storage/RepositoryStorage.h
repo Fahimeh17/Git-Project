@@ -42,6 +42,9 @@ public:
 
     MyArrayList<std::string> workingFiles() const override;
     std::string readWorkingFile(const std::string &path) const override;
+    void writeWorkingFile(const std::string &path, const std::string &content) override;
+    void removeWorkingFile(const std::string &path) override;
+    std::string readCommitFile(const std::string &commitId, const std::string &path) const override;
 };
 
 #endif

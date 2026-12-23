@@ -40,6 +40,9 @@ public:
 
     virtual MyArrayList<std::string> workingFiles() const = 0;
     virtual std::string readWorkingFile(const std::string &path) const = 0;
+    virtual void writeWorkingFile(const std::string &path, const std::string &content) = 0;
+    virtual void removeWorkingFile(const std::string &path) = 0;
+    virtual std::string readCommitFile(const std::string &commitId, const std::string &path) const = 0;
 };
 
 #endif
