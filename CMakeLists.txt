@@ -12,6 +12,10 @@ add_executable(MyGit
     service/RepositoryService.cpp
     service/WorkspaceService.cpp
     service/CommitService.cpp
+    service/HistoryService.cpp
+    service/BranchService.cpp
+    service/MergeService.cpp
+    algorithms/DiffEngine.cpp
     view/ConsoleView.cpp
 )
 target_include_directories(MyGit PRIVATE ${CMAKE_SOURCE_DIR})

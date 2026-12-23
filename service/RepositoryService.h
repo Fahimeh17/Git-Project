@@ -24,6 +24,7 @@ public:
     Repository &open();
     std::string currentBranch() const;
     std::string headCommitId();
+    Commit *resolveCommit(const std::string &id);
 };
 
 #endif

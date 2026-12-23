@@ -36,6 +36,11 @@ public:
         return found == nullptr ? nullptr : *found;
     }
 
+    MyArrayList<Commit *> allCommits() const
+    {
+        return commits.values();
+    }
+
     void clear()
     {
         MyArrayList<Commit *> all = commits.values();

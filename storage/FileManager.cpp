@@ -100,3 +100,11 @@ void FileManager::removeFolder(const std::string &path) const
     if (error)
         throw VcsException("Cannot delete folder: " + path);
 }
+
+bool FileManager::removeIfEmpty(const std::string &path) const
+{
+    std::error_code error;
+    if (!std::filesystem::is_empty(path, error) || error)
+        return false;
+    return std::filesystem::remove(path, error);
+}

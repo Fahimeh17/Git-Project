@@ -251,3 +251,31 @@ void WorkspaceService::unstage(const std::string &path)
     storage.removeStagedFile(target);
     storage.saveStaging(staging);
 }
+
+void WorkspaceService::requireClean()
+{
+    StatusReport report = status();
+    if (report.mergeInProgress)
+        throw VcsException("Merge in progress, resolve the conflicts first");
+    if (!report.staged.isEmpty() || !report.modified.isEmpty() ||
+        !report.deleted.isEmpty() || !report.untracked.isEmpty())
+        throw VcsException("Working area is not clean, commit your changes first");
+}
+
+void WorkspaceService::stageCurrent(const std::string &path, const Commit *head, StagingArea &staging)
+{
+    if (storage.workingFileExists(path))
+        stageFile(path, head, staging);
+    else
+        stageMissing(path, head, staging);
+}
+
+void WorkspaceService::applyVersion(const std::string &path, const TrackedFile *version, const Commit *head,
+                                    StagingArea &staging)
+{
+    if (version == nullptr)
+        storage.removeWorkingFile(path);
+    else
+        storage.writeWorkingFile(path, storage.readCommitFile(version->sourceCommitId, path));
+    stageCurrent(path, head, staging);
+}

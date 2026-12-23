@@ -1,6 +1,9 @@
 #include <iostream>
 #include <string>
+#include "service/BranchService.h"
 #include "service/CommitService.h"
+#include "service/HistoryService.h"
+#include "service/MergeService.h"
 #include "service/RepositoryService.h"
 #include "service/WorkspaceService.h"
 #include "storage/FileManager.h"
@@ -21,8 +24,11 @@ int main(int argc, char *argv[])
     RepositoryStorage storage(workingArea);
     RepositoryService repository(storage);
     WorkspaceService workspace(storage, repository);
-    CommitService commits(storage, repository);
-    ConsoleView view(repository, workspace, commits);
+    CommitService commits(storage, repository, workspace);
+    HistoryService history(repository);
+    BranchService branches(storage, repository, workspace);
+    MergeService merges(storage, repository, workspace, commits);
+    ConsoleView view(repository, workspace, commits, history, branches, merges);
     view.run();
     return 0;
 }

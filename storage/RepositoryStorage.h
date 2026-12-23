@@ -22,7 +22,12 @@ public:
     void saveConfig(const Config &config) override;
 
     std::string readHead() const override;
+    void writeHead(const std::string &head) override;
     bool hasMergeState() const override;
+    MergeState loadMergeState() const override;
+    void saveMergeState(const MergeState &state) override;
+    void removeMergeState() override;
+    bool workingFileExists(const std::string &path) const override;
 
     MyArrayList<std::string> branchNames() const override;
     Branch loadBranch(const std::string &name) const override;

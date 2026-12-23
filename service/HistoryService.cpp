@@ -1,0 +1,144 @@
+#include "service/HistoryService.h"
+
+#include <ctime>
+#include "core/VcsException.h"
+#include "datastructures/MyPriorityQueue.h"
+
+namespace
+{
+struct Match
+{
+    int score;
+    const Commit *commit;
+
+    Match() : score(0), commit(nullptr) {}
+    Match(int score, const Commit *commit) : score(score), commit(commit) {}
+};
+
+bool moreRelevant(const Match &first, const Match &second)
+{
+    if (first.score != second.score)
+        return first.score > second.score;
+    return first.commit->timestamp > second.commit->timestamp;
+}
+}
+
+HistoryService::HistoryService(RepositoryService &repository) : repository(repository) {}
+
+std::string HistoryService::formatTime(long long timestamp) const
+{
+    std::time_t seconds = static_cast<std::time_t>(timestamp / 1000);
+    char buffer[32];
+    std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M", std::localtime(&seconds));
+    return buffer;
+}
+
+std::string HistoryService::describe(const Commit &commit) const
+{
+    return "commit " + commit.id + "\n    " + commit.authorName + " <" + commit.authorEmail + ">  " +
+           formatTime(commit.timestamp) + "\n    " + commit.message;
+}
+
+MyArrayList<std::string> HistoryService::log()
+{
+    Repository &repo = repository.open();
+    MyArrayList<std::string> lines;
+    std::string branch = repository.currentBranch();
+
+    if (branch.empty())
+    {
+        std::string id = repository.headCommitId();
+        while (!id.empty())
+        {
+            Commit *commit = repo.findCommit(id);
+            if (commit == nullptr)
+                throw VcsException("Missing commit: " + id);
+            lines.add(describe(*commit));
+            id = commit->parentHash;
+        }
+    }
+    else
+    {
+        BranchTree::Node *node = repo.branches.find(branch);
+        std::string stopId;
+        bool first = true;
+        while (node != nullptr)
+        {
+            auto item = node->commits.getTail();
+            if (!first)
+                while (item != nullptr && item->value != stopId)
+                    item = item->prev;
+
+            if (first || item != nullptr)
+            {
+                for (; item != nullptr; item = item->prev)
+                    lines.add(describe(*repo.findCommit(item->value)));
+                stopId = node->forkCommitId;
+                first = false;
+            }
+            node = node->parent;
+        }
+    }
+
+    if (lines.isEmpty())
+        lines.add("No commits yet");
+    return lines;
+}
+
+MyArrayList<std::string> HistoryService::show(const std::string &id)
+{
+    Commit *commit = repository.resolveCommit(id);
+    if (commit == nullptr)
+        throw VcsException("Commit not found: " + id);
+
+    MyArrayList<std::string> lines;
+    lines.add(describe(*commit));
+
+    const Commit *parent = repository.open().findCommit(commit->parentHash);
+    MyArrayList<std::string> paths = commit->files.keys();
+    for (int i = 0; i < paths.size(); i++)
+    {
+        if (commit->files.find(paths.get(i))->sourceCommitId != commit->id)
+            continue;
+        bool existed = parent != nullptr && parent->files.find(paths.get(i)) != nullptr;
+        lines.add((existed ? "modified: " : "new:      ") + paths.get(i));
+    }
+    if (parent != nullptr)
+    {
+        MyArrayList<std::string> old = parent->files.keys();
+        for (int i = 0; i < old.size(); i++)
+            if (commit->files.find(old.get(i)) == nullptr)
+                lines.add("deleted:  " + old.get(i));
+    }
+    return lines;
+}
+
+MyArrayList<std::string> HistoryService::search(const std::string &keyword)
+{
+    if (keyword.empty())
+        throw VcsException("Keyword cannot be empty");
+
+    Repository &repo = repository.open();
+    MyArrayList<Commit *> all = repo.allCommits();
+    MyPriorityQueue<Match> queue(moreRelevant);
+
+    for (int i = 0; i < all.size(); i++)
+    {
+        int score = 0;
+        std::size_t position = all.get(i)->message.find(keyword);
+        while (position != std::string::npos)
+        {
+            score++;
+            position = all.get(i)->message.find(keyword, position + keyword.size());
+        }
+        if (score > 0)
+            queue.push(Match(score, all.get(i)));
+    }
+
+    MyArrayList<std::string> lines;
+    while (!queue.isEmpty())
+        lines.add(describe(*queue.pop().commit));
+    if (lines.isEmpty())
+        lines.add("No matching commits");
+    return lines;
+}

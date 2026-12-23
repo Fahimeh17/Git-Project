@@ -12,7 +12,6 @@ private:
     IRepositoryStorage &storage;
     RepositoryService &repository;
 
-    std::string normalize(const std::string &path) const;
     bool isInside(const std::string &path, const std::string &target) const;
     void stageFile(const std::string &path, const Commit *head, StagingArea &staging);
     void stageMissing(const std::string &path, const Commit *head, StagingArea &staging);
@@ -20,6 +19,10 @@ private:
 public:
     WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository);
 
+    std::string normalize(const std::string &path) const;
+    void requireClean();
+    void stageCurrent(const std::string &path, const Commit *head, StagingArea &staging);
+    void applyVersion(const std::string &path, const TrackedFile *version, const Commit *head, StagingArea &staging);
     void add(const std::string &path);
     StatusReport status();
     void removeFile(const std::string &path);

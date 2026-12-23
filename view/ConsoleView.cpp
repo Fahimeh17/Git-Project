@@ -3,8 +3,9 @@
 #include <iostream>
 #include "core/VcsException.h"
 
-ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits)
-    : repository(repository), workspace(workspace), commits(commits) {}
+ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,
+                         HistoryService &history, BranchService &branches, MergeService &merges)
+    : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges) {}
 
 MyArrayList<std::string> ConsoleView::split(const std::string &line) const
 {
@@ -94,6 +95,50 @@ void ConsoleView::execute(const MyArrayList<std::string> &words)
     {
         workspace.unstage(words.get(3));
     }
+    else if (command == "log" && words.size() == 2)
+    {
+        printLines(history.log());
+    }
+    else if (command == "show" && words.size() == 3)
+    {
+        printLines(history.show(words.get(2)));
+    }
+    else if (command == "search" && words.size() == 3)
+    {
+        printLines(history.search(words.get(2)));
+    }
+    else if (command == "branch" && words.size() == 2)
+    {
+        printLines(branches.list());
+    }
+    else if (command == "branch" && words.size() == 3)
+    {
+        branches.create(words.get(2));
+    }
+    else if (command == "checkout" && words.size() == 3)
+    {
+        std::string result = branches.checkout(words.get(2));
+        std::cout << result << std::endl;
+    }
+    else if (command == "merge" && words.size() == 3 && words.get(2) == "--abort")
+    {
+        merges.abort();
+        std::cout << "Merge aborted" << std::endl;
+    }
+    else if (command == "merge" && words.size() == 3)
+    {
+        printLines(merges.merge(words.get(2)));
+    }
+    else if (command == "conflict" && words.size() == 6 && words.get(2) == "resolve" && words.get(4) == "--use")
+    {
+        std::string result = merges.resolve(words.get(3), words.get(5));
+        std::cout << result << std::endl;
+    }
+    else if (command == "revert" && words.size() == 3)
+    {
+        std::string result = commits.revert(words.get(2));
+        std::cout << result << std::endl;
+    }
     else
     {
         if (command != "clone" && command != "init")
@@ -112,6 +157,15 @@ void ConsoleView::printHelp() const
     std::cout << "git rm <file_path>" << std::endl;
     std::cout << "git ls-files" << std::endl;
     std::cout << "git restore [--staged] <file_path>" << std::endl;
+    std::cout << "git log" << std::endl;
+    std::cout << "git show <commit_id>" << std::endl;
+    std::cout << "git search <keyword>" << std::endl;
+    std::cout << "git branch [<name>]" << std::endl;
+    std::cout << "git checkout <branch | commit_id>" << std::endl;
+    std::cout << "git merge <source_branch>" << std::endl;
+    std::cout << "git merge --abort" << std::endl;
+    std::cout << "git conflict resolve <file_path> --use <ours | theirs | manual>" << std::endl;
+    std::cout << "git revert <commit_id>" << std::endl;
     std::cout << "help" << std::endl;
     std::cout << "exit" << std::endl;
 }
@@ -170,4 +224,10 @@ void ConsoleView::printStatus(const StatusReport &report) const
     if (report.staged.isEmpty() && report.modified.isEmpty() &&
         report.deleted.isEmpty() && report.untracked.isEmpty())
         std::cout << "Working area clean" << std::endl;
+}
+
+void ConsoleView::printLines(const MyArrayList<std::string> &lines) const
+{
+    for (int i = 0; i < lines.size(); i++)
+        std::cout << lines.get(i) << std::endl;
 }

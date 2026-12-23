@@ -107,3 +107,24 @@ std::string RepositoryService::headCommitId()
         return storage.readHead();
     return repository.refs.get(branch);
 }
+
+Commit *RepositoryService::resolveCommit(const std::string &id)
+{
+    open();
+    Commit *exact = repository.findCommit(id);
+    if (exact != nullptr || id.size() < 4)
+        return exact;
+
+    MyArrayList<Commit *> all = repository.allCommits();
+    Commit *found = nullptr;
+    for (int i = 0; i < all.size(); i++)
+    {
+        if (all.get(i)->id.rfind(id, 0) == 0)
+        {
+            if (found != nullptr)
+                throw VcsException("Commit id is ambiguous: " + id);
+            found = all.get(i);
+        }
+    }
+    return found;
+}

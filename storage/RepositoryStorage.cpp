@@ -49,6 +49,11 @@ std::string RepositoryStorage::readHead() const
     return head;
 }
 
+void RepositoryStorage::writeHead(const std::string &head)
+{
+    files.writeText(root + "/HEAD", head + "\n");
+}
+
 bool RepositoryStorage::hasMergeState() const
 {
     return files.isFile(root + "/MERGE_STATE");
@@ -201,9 +206,49 @@ void RepositoryStorage::writeWorkingFile(const std::string &path, const std::str
 void RepositoryStorage::removeWorkingFile(const std::string &path)
 {
     files.removeFile(workingArea + "/" + path);
+
+    std::size_t slash = path.rfind('/');
+    while (slash != std::string::npos)
+    {
+        std::string folder = path.substr(0, slash);
+        if (!files.removeIfEmpty(workingArea + "/" + folder))
+            break;
+        slash = folder.rfind('/');
+    }
 }
 
 std::string RepositoryStorage::readCommitFile(const std::string &commitId, const std::string &path) const
 {
     return files.readText(root + "/commits/" + commitId + "/files/" + path);
+}
+
+MergeState RepositoryStorage::loadMergeState() const
+{
+    MergeState state;
+    std::istringstream input(files.readText(root + "/MERGE_STATE"));
+    std::getline(input, state.sourceBranch);
+    std::getline(input, state.baseCommitId);
+    std::getline(input, state.sourceCommitId);
+    std::string path;
+    while (std::getline(input, path))
+        state.conflicts.add(path);
+    return state;
+}
+
+void RepositoryStorage::saveMergeState(const MergeState &state)
+{
+    std::string content = state.sourceBranch + "\n" + state.baseCommitId + "\n" + state.sourceCommitId + "\n";
+    for (int i = 0; i < state.conflicts.size(); i++)
+        content += state.conflicts.get(i) + "\n";
+    files.writeText(root + "/MERGE_STATE", content);
+}
+
+void RepositoryStorage::removeMergeState()
+{
+    files.removeFile(root + "/MERGE_STATE");
+}
+
+bool RepositoryStorage::workingFileExists(const std::string &path) const
+{
+    return files.isFile(workingArea + "/" + path);
 }

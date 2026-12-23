@@ -12,6 +12,7 @@ public:
     MyArrayList<std::string> listFiles(const std::string &path) const;
     MyArrayList<std::string> listFolders(const std::string &path) const;
     void removeFile(const std::string &path) const;
+    bool removeIfEmpty(const std::string &path) const;
     void removeFolder(const std::string &path) const;
     void createDirectories(const std::string &path) const;
     std::string readText(const std::string &path) const;

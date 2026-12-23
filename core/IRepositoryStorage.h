@@ -5,6 +5,7 @@
 #include "core/Branch.h"
 #include "core/Commit.h"
 #include "core/Config.h"
+#include "core/MergeState.h"
 #include "core/StagingArea.h"
 #include "datastructures/MyArrayList.h"
 
@@ -20,7 +21,12 @@ public:
     virtual void saveConfig(const Config &config) = 0;
 
     virtual std::string readHead() const = 0;
+    virtual void writeHead(const std::string &head) = 0;
     virtual bool hasMergeState() const = 0;
+    virtual MergeState loadMergeState() const = 0;
+    virtual void saveMergeState(const MergeState &state) = 0;
+    virtual void removeMergeState() = 0;
+    virtual bool workingFileExists(const std::string &path) const = 0;
 
     virtual MyArrayList<std::string> branchNames() const = 0;
     virtual Branch loadBranch(const std::string &name) const = 0;
