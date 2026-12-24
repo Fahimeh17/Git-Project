@@ -51,17 +51,40 @@ void BranchService::create(const std::string &name)
     repo.getRefs().setHead(name, head);
 }
 
+std::string BranchService::label(const BranchTree::Node *node, const std::string &current) const
+{
+    std::string text = node->name;
+    if (node->name == current)
+        text += " *";
+    std::string fork = storage.loadBranch(node->name).getForkCommitId();
+    if (!fork.empty())
+        text += "  (from " + fork.substr(0, 7) + ")";
+    return text;
+}
+
+void BranchService::drawChildren(const BranchTree::Node *node, const std::string &prefix,
+                                 const std::string &current, MyArrayList<std::string> &lines) const
+{
+    for (const BranchTree::Node *child = node->firstChild; child != nullptr; child = child->nextSibling)
+    {
+        bool last = child->nextSibling == nullptr;
+        lines.add(prefix + (last ? "`-- " : "|-- ") + label(child, current));
+        drawChildren(child, prefix + (last ? "    " : "|   "), current, lines);
+    }
+}
+
 std::string BranchService::list()
 {
     Repository &repo = repository.open();
-    if (repository.headCommitId().empty())
+    if (repo.allCommits().isEmpty())
         throw VcsException("No commits yet");
 
     std::string current = repository.currentBranch();
-    MyArrayList<std::string> names = repo.getBranches().names();
-    for (int i = 0; i < names.size(); i++)
-        names.set(i, (names.get(i) == current ? "* " : "  ") + names.get(i));
-    return joinLines(names);
+    const BranchTree::Node *root = repo.getBranches().getRoot();
+    MyArrayList<std::string> lines;
+    lines.add(label(root, current));
+    drawChildren(root, "", current, lines);
+    return joinLines(lines);
 }
 
 std::string BranchService::checkout(const std::string &target)
