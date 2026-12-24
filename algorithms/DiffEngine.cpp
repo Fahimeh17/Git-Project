@@ -9,12 +9,12 @@ std::string DiffEngine::withNewLine(const std::string &text)
     return text + "\n";
 }
 
-std::string DiffEngine::conflictText(const std::string &ours, const std::string &theirs)
+std::string DiffEngine::conflictText(const std::string &ours, const std::string &theirs) const
 {
     return "<<<<<<< ours\n" + withNewLine(ours) + "=======\n" + withNewLine(theirs) + ">>>>>>> theirs\n";
 }
 
-bool DiffEngine::hasConflictMarkers(const std::string &text)
+bool DiffEngine::hasConflictMarkers(const std::string &text) const
 {
     std::istringstream input(text);
     std::string line;

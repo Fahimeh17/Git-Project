@@ -35,20 +35,20 @@ void BranchService::create(const std::string &name)
     if (head.empty())
         throw VcsException("No commits yet");
 
-    MyArrayList<std::string> names = repo.branches.names();
+    MyArrayList<std::string> names = repo.getBranches().names();
     for (int i = 0; i < names.size(); i++)
         if (lower(names.get(i)) == lower(name))
             throw VcsException("Branch already exists: " + names.get(i));
 
     Branch branch;
-    branch.name = name;
-    branch.parentName = current;
-    branch.forkCommitId = head;
-    branch.headCommitId = head;
+    branch.setName(name);
+    branch.setParentName(current);
+    branch.setForkCommitId(head);
+    branch.setHeadCommitId(head);
     storage.saveBranch(branch);
 
-    repo.branches.addBranch(name, current, head);
-    repo.refs.put(name, head);
+    repo.getBranches().addBranch(name, current, head);
+    repo.getRefs().setHead(name, head);
 }
 
 std::string BranchService::list()
@@ -58,7 +58,7 @@ std::string BranchService::list()
         throw VcsException("No commits yet");
 
     std::string current = repository.currentBranch();
-    MyArrayList<std::string> names = repo.branches.names();
+    MyArrayList<std::string> names = repo.getBranches().names();
     for (int i = 0; i < names.size(); i++)
         names.set(i, (names.get(i) == current ? "* " : "  ") + names.get(i));
     return joinLines(names);
@@ -68,7 +68,7 @@ std::string BranchService::checkout(const std::string &target)
 {
     Repository &repo = repository.open();
     const Commit *from = repo.findCommit(repository.headCommitId());
-    if (from == nullptr)
+    if (repo.allCommits().isEmpty())
         throw VcsException("No commits yet");
 
     workspace.requireClean();
@@ -76,9 +76,11 @@ std::string BranchService::checkout(const std::string &target)
     const Commit *to = nullptr;
     std::string head;
     std::string result;
-    if (repo.branches.find(target) != nullptr)
+    if (repo.getBranches().find(target) != nullptr)
     {
-        to = repo.findCommit(repo.refs.get(target));
+        to = repo.findCommit(repo.getRefs().headOf(target));
+        if (to == nullptr)
+            throw VcsException("Branch has no commits yet: " + target);
         head = "ref: " + target;
         result = "Switched to branch '" + target + "'";
     }
@@ -87,8 +89,8 @@ std::string BranchService::checkout(const std::string &target)
         to = repository.resolveCommit(target);
         if (to == nullptr)
             throw VcsException("No branch or commit named: " + target);
-        head = to->id;
-        result = "HEAD detached at " + to->id;
+        head = to->getId();
+        result = "HEAD detached at " + to->getId();
     }
 
     workspace.switchFiles(storage, from, to);

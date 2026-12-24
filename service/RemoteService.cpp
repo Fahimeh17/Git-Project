@@ -10,9 +10,9 @@ std::unique_ptr<IRepositoryStorage> RemoteService::openRemote() const
 {
     repository.requireRepository();
     Config config = storage.loadConfig();
-    if (config.remotePath.empty())
+    if (config.getRemotePath().empty())
         throw VcsException("No remote set. Run: git remote <path>");
-    return std::unique_ptr<IRepositoryStorage>(storage.openAt(config.remotePath));
+    return std::unique_ptr<IRepositoryStorage>(storage.openAt(config.getRemotePath()));
 }
 
 std::unique_ptr<IRepositoryStorage> RemoteService::requireRemote() const
@@ -25,7 +25,7 @@ std::unique_ptr<IRepositoryStorage> RemoteService::requireRemote() const
 
 bool RemoteService::hasBranch(const IRepositoryStorage &where, const std::string &name) const
 {
-    return where.branchNames().contains(name) && !where.loadBranch(name).headCommitId.empty();
+    return where.branchNames().contains(name) && !where.loadBranch(name).getHeadCommitId().empty();
 }
 
 bool RemoteService::isAncestor(const IRepositoryStorage &where, const std::string &ancestor,
@@ -38,7 +38,7 @@ bool RemoteService::isAncestor(const IRepositoryStorage &where, const std::strin
             return true;
         Commit commit;
         where.loadCommit(id, commit);
-        id = commit.parentHash;
+        id = commit.getParentHash();
     }
     return false;
 }
@@ -47,9 +47,9 @@ void RemoteService::copyCommit(const IRepositoryStorage &from, IRepositoryStorag
 {
     Commit commit;
     from.loadCommit(id, commit);
-    MyArrayList<std::string> paths = commit.files.keys();
+    MyArrayList<std::string> paths = commit.getFiles().keys();
     for (int i = 0; i < paths.size(); i++)
-        if (commit.files.find(paths.get(i))->sourceCommitId == id)
+        if (commit.getFiles().find(paths.get(i))->getSourceCommitId() == id)
             to.saveCommitFile(id, paths.get(i), from.readCommitFile(id, paths.get(i)));
     to.saveCommit(commit);
 }
@@ -60,7 +60,7 @@ void RemoteService::setRemote(const std::string &path)
     if (path.empty())
         throw VcsException("Remote path cannot be empty");
     Config config = storage.loadConfig();
-    config.remotePath = storage.absolutePath(path);
+    config.setRemotePath(storage.absolutePath(path));
     storage.saveConfig(config);
 }
 
@@ -83,10 +83,10 @@ std::string RemoteService::clone(const std::string &source, const std::string &d
         to->saveBranch(from->loadBranch(names.get(i)));
 
     Config config;
-    config.remotePath = storage.absolutePath(source);
+    config.setRemotePath(storage.absolutePath(source));
     to->saveConfig(config);
 
-    std::string head = to->loadBranch("main").headCommitId;
+    std::string head = to->loadBranch("main").getHeadCommitId();
     if (!head.empty())
     {
         Commit commit;
@@ -106,10 +106,10 @@ std::string RemoteService::push(const std::string &branchName)
     if (storage.hasMergeState())
         throw VcsException("Merge in progress, resolve the conflicts first");
 
-    BranchTree::Node *node = repo.branches.find(branchName);
+    BranchTree::Node *node = repo.getBranches().find(branchName);
     if (node == nullptr)
         throw VcsException("Branch not found: " + branchName);
-    std::string head = repo.refs.get(branchName);
+    std::string head = repo.getRefs().headOf(branchName);
     if (head.empty())
         throw VcsException("No commits yet");
 
@@ -122,7 +122,7 @@ std::string RemoteService::push(const std::string &branchName)
 
     if (hasBranch(*remote, branchName))
     {
-        std::string remoteHead = remote->loadBranch(branchName).headCommitId;
+        std::string remoteHead = remote->loadBranch(branchName).getHeadCommitId();
         if (remoteHead == head)
             return "Already up to date";
         if (!isAncestor(storage, remoteHead, head))
@@ -135,16 +135,16 @@ std::string RemoteService::push(const std::string &branchName)
         existing.put(ids.get(i), true);
 
     MyArrayList<std::string> fresh;
-    for (std::string id = head; !id.empty() && !existing.containsKey(id); id = repo.findCommit(id)->parentHash)
+    for (std::string id = head; !id.empty() && !existing.containsKey(id); id = repo.requireCommit(id)->getParentHash())
         fresh.add(id);
     for (int i = fresh.size() - 1; i >= 0; i--)
         copyCommit(storage, *remote, fresh.get(i));
 
     Branch branch;
-    branch.name = branchName;
-    branch.parentName = node->parent == nullptr ? "" : node->parent->name;
-    branch.forkCommitId = node->forkCommitId;
-    branch.headCommitId = head;
+    branch.setName(branchName);
+    branch.setParentName(node->parent == nullptr ? "" : node->parent->name);
+    branch.setForkCommitId(node->forkCommitId);
+    branch.setHeadCommitId(head);
     remote->saveBranch(branch);
 
     return "Pushed " + std::to_string(fresh.size()) + " commit(s) to " + branchName;
@@ -159,25 +159,25 @@ std::string RemoteService::pull(const std::string &branchName)
     workspace.requireClean();
 
     Branch incoming = remote->loadBranch(branchName);
-    bool local = repo.branches.find(branchName) != nullptr;
-    std::string oldHead = local ? repo.refs.get(branchName) : "";
+    bool local = repo.getBranches().find(branchName) != nullptr;
+    std::string oldHead = local ? repo.getRefs().headOf(branchName) : "";
 
     if (!oldHead.empty())
     {
-        if (oldHead == incoming.headCommitId)
+        if (oldHead == incoming.getHeadCommitId())
             return "Already up to date";
-        if (!isAncestor(*remote, oldHead, incoming.headCommitId))
+        if (!isAncestor(*remote, oldHead, incoming.getHeadCommitId()))
             throw VcsException("Pull rejected: you have unpushed commits");
     }
 
     MyArrayList<std::string> fresh;
-    std::string id = incoming.headCommitId;
+    std::string id = incoming.getHeadCommitId();
     while (!id.empty() && repo.findCommit(id) == nullptr)
     {
         fresh.add(id);
         Commit commit;
         remote->loadCommit(id, commit);
-        id = commit.parentHash;
+        id = commit.getParentHash();
     }
     for (int i = fresh.size() - 1; i >= 0; i--)
         copyCommit(*remote, storage, fresh.get(i));
@@ -186,14 +186,14 @@ std::string RemoteService::pull(const std::string &branchName)
     if (local)
     {
         branch = storage.loadBranch(branchName);
-        branch.headCommitId = incoming.headCommitId;
+        branch.setHeadCommitId(incoming.getHeadCommitId());
     }
     storage.saveBranch(branch);
 
     if (branchName == repository.currentBranch())
     {
         Commit next;
-        storage.loadCommit(incoming.headCommitId, next);
+        storage.loadCommit(incoming.getHeadCommitId(), next);
         workspace.switchFiles(storage, repo.findCommit(oldHead), &next);
     }
     repository.reload();
@@ -212,20 +212,20 @@ int RemoteService::createRequest(const std::string &source, const std::string &t
 
     MyArrayList<PullRequest> requests = remote->loadPullRequests();
     for (int i = 0; i < requests.size(); i++)
-        if (requests.get(i).status == "OPEN")
+        if (requests.get(i).getStatus() == "OPEN")
             throw VcsException("There is already an open pull request");
 
-    if (!isAncestor(*remote, remote->loadBranch(target).headCommitId, remote->loadBranch(source).headCommitId))
+    if (!isAncestor(*remote, remote->loadBranch(target).getHeadCommitId(), remote->loadBranch(source).getHeadCommitId()))
         throw VcsException("Not a fast-forward: the target has new commits");
 
     PullRequest request;
-    request.id = requests.size() + 1;
-    request.status = "OPEN";
-    request.source = source;
-    request.target = target;
-    request.title = title;
+    request.setId(requests.size() + 1);
+    request.setStatus("OPEN");
+    request.setSource(source);
+    request.setTarget(target);
+    request.setTitle(title);
     remote->savePullRequest(request);
-    return request.id;
+    return request.getId();
 }
 
 std::string RemoteService::listRequests()
@@ -236,8 +236,8 @@ std::string RemoteService::listRequests()
     for (int i = 0; i < requests.size(); i++)
     {
         const PullRequest &request = requests.get(i);
-        lines.add("#" + std::to_string(request.id) + " [" + request.status + "] " + request.source +
-                  " -> " + request.target + ": " + request.title);
+        lines.add("#" + std::to_string(request.getId()) + " [" + request.getStatus() + "] " + request.getSource() +
+                  " -> " + request.getTarget() + ": " + request.getTitle());
     }
     if (lines.isEmpty())
         lines.add("No pull requests");
@@ -249,9 +249,9 @@ PullRequest RemoteService::findOpenRequest(const IRepositoryStorage &remote, con
     MyArrayList<PullRequest> requests = remote.loadPullRequests();
     for (int i = 0; i < requests.size(); i++)
     {
-        if (std::to_string(requests.get(i).id) == id)
+        if (std::to_string(requests.get(i).getId()) == id)
         {
-            if (requests.get(i).status != "OPEN")
+            if (requests.get(i).getStatus() != "OPEN")
                 throw VcsException("Pull request is not open");
             return requests.get(i);
         }
@@ -263,7 +263,7 @@ void RemoteService::rejectRequest(const std::string &id)
 {
     std::unique_ptr<IRepositoryStorage> remote = requireRemote();
     PullRequest request = findOpenRequest(*remote, id);
-    request.status = "REJECTED";
+    request.setStatus("REJECTED");
     remote->savePullRequest(request);
 }
 
@@ -271,14 +271,14 @@ void RemoteService::acceptRequest(const std::string &id)
 {
     std::unique_ptr<IRepositoryStorage> remote = requireRemote();
     PullRequest request = findOpenRequest(*remote, id);
-    Branch target = remote->loadBranch(request.target);
-    std::string sourceHead = remote->loadBranch(request.source).headCommitId;
+    Branch target = remote->loadBranch(request.getTarget());
+    std::string sourceHead = remote->loadBranch(request.getSource()).getHeadCommitId();
 
-    if (!isAncestor(*remote, target.headCommitId, sourceHead))
+    if (!isAncestor(*remote, target.getHeadCommitId(), sourceHead))
         throw VcsException("Not a fast-forward: the target has new commits");
 
-    target.headCommitId = sourceHead;
+    target.setHeadCommitId(sourceHead);
     remote->saveBranch(target);
-    request.status = "MERGED";
+    request.setStatus("MERGED");
     remote->savePullRequest(request);
 }

@@ -27,18 +27,23 @@ std::string RepositoryStorage::repositoryPath() const
 
 Config RepositoryStorage::loadConfig() const
 {
-    Config config;
     std::istringstream input(files.readText(root + "/config"));
-    std::getline(input, config.userName);
-    std::getline(input, config.userEmail);
-    std::getline(input, config.remotePath);
+    std::string name, email, remote;
+    std::getline(input, name);
+    std::getline(input, email);
+    std::getline(input, remote);
+
+    Config config;
+    config.setUserName(name);
+    config.setUserEmail(email);
+    config.setRemotePath(remote);
     return config;
 }
 
 void RepositoryStorage::saveConfig(const Config &config)
 {
     files.writeText(root + "/config",
-                    config.userName + "\n" + config.userEmail + "\n" + config.remotePath + "\n");
+                    config.getUserName() + "\n" + config.getUserEmail() + "\n" + config.getRemotePath() + "\n");
 }
 
 std::string RepositoryStorage::readHead() const
@@ -66,19 +71,24 @@ MyArrayList<std::string> RepositoryStorage::branchNames() const
 
 Branch RepositoryStorage::loadBranch(const std::string &name) const
 {
-    Branch branch;
-    branch.name = name;
     std::istringstream input(files.readText(root + "/refs/heads/" + name));
-    std::getline(input, branch.headCommitId);
-    std::getline(input, branch.parentName);
-    std::getline(input, branch.forkCommitId);
+    std::string head, parent, fork;
+    std::getline(input, head);
+    std::getline(input, parent);
+    std::getline(input, fork);
+
+    Branch branch;
+    branch.setName(name);
+    branch.setHeadCommitId(head);
+    branch.setParentName(parent);
+    branch.setForkCommitId(fork);
     return branch;
 }
 
 void RepositoryStorage::saveBranch(const Branch &branch)
 {
-    files.writeText(root + "/refs/heads/" + branch.name,
-                    branch.headCommitId + "\n" + branch.parentName + "\n" + branch.forkCommitId + "\n");
+    files.writeText(root + "/refs/heads/" + branch.getName(),
+                    branch.getHeadCommitId() + "\n" + branch.getParentName() + "\n" + branch.getForkCommitId() + "\n");
 }
 
 MyArrayList<std::string> RepositoryStorage::commitIds() const
@@ -90,39 +100,46 @@ void RepositoryStorage::loadCommit(const std::string &id, Commit &commit) const
 {
     std::string folder = root + "/commits/" + id;
     std::istringstream meta(files.readText(folder + "/meta"));
-    std::string time;
-    commit.id = id;
-    std::getline(meta, commit.parentHash);
-    std::getline(meta, commit.authorName);
-    std::getline(meta, commit.authorEmail);
+    std::string parent, name, email, time, message;
+    std::getline(meta, parent);
+    std::getline(meta, name);
+    std::getline(meta, email);
     std::getline(meta, time);
-    std::getline(meta, commit.message);
-    std::istringstream(time) >> commit.timestamp;
+    std::getline(meta, message);
+
+    long long timestamp = 0;
+    std::istringstream(time) >> timestamp;
+    commit.setId(id);
+    commit.setParentHash(parent);
+    commit.setAuthorName(name);
+    commit.setAuthorEmail(email);
+    commit.setTimestamp(timestamp);
+    commit.setMessage(message);
 
     std::istringstream index(files.readText(folder + "/index"));
-    TrackedFile file;
-    while (std::getline(index, file.path, '\t'))
+    std::string path, hash, source;
+    while (std::getline(index, path, '\t'))
     {
-        std::getline(index, file.hash, '\t');
-        std::getline(index, file.sourceCommitId);
-        commit.files.insert(file.path, file);
+        std::getline(index, hash, '\t');
+        std::getline(index, source);
+        commit.getFiles().insert(path, TrackedFile(path, hash, source));
     }
 }
 
 void RepositoryStorage::saveCommit(const Commit &commit)
 {
-    std::string folder = root + "/commits/" + commit.id;
+    std::string folder = root + "/commits/" + commit.getId();
     std::string index;
-    MyArrayList<std::string> paths = commit.files.keys();
+    MyArrayList<std::string> paths = commit.getFiles().keys();
     for (int i = 0; i < paths.size(); i++)
     {
-        TrackedFile *file = commit.files.find(paths.get(i));
-        index += file->path + "\t" + file->hash + "\t" + file->sourceCommitId + "\n";
+        TrackedFile *file = commit.getFiles().find(paths.get(i));
+        index += file->getPath() + "\t" + file->getHash() + "\t" + file->getSourceCommitId() + "\n";
     }
     files.writeText(folder + "/index", index);
     files.writeText(folder + "/meta",
-                    commit.parentHash + "\n" + commit.authorName + "\n" + commit.authorEmail + "\n" +
-                        std::to_string(commit.timestamp) + "\n" + commit.message + "\n");
+                    commit.getParentHash() + "\n" + commit.getAuthorName() + "\n" + commit.getAuthorEmail() + "\n" +
+                        std::to_string(commit.getTimestamp()) + "\n" + commit.getMessage() + "\n");
 }
 
 void RepositoryStorage::saveCommitFile(const std::string &commitId, const std::string &path, const std::string &content)
@@ -136,17 +153,17 @@ void RepositoryStorage::loadStaging(StagingArea &staging) const
     if (!files.isFile(root + "/staging/index"))
         return;
     std::istringstream index(files.readText(root + "/staging/index"));
-    std::string type;
+    std::string type, hash, path;
     while (std::getline(index, type, '\t'))
     {
-        StagedEntry entry;
-        std::getline(index, entry.hash, '\t');
-        std::getline(index, entry.path);
+        std::getline(index, hash, '\t');
+        std::getline(index, path);
+        ChangeType change = ChangeType::Added;
         if (type == "MODIFIED")
-            entry.type = ChangeType::Modified;
+            change = ChangeType::Modified;
         else if (type == "DELETED")
-            entry.type = ChangeType::Deleted;
-        staging.put(entry);
+            change = ChangeType::Deleted;
+        staging.put(StagedEntry(path, hash, change));
     }
 }
 
@@ -158,11 +175,11 @@ void RepositoryStorage::saveStaging(const StagingArea &staging)
     {
         StagedEntry *entry = staging.find(paths.get(i));
         std::string type = "ADDED";
-        if (entry->type == ChangeType::Modified)
+        if (entry->getType() == ChangeType::Modified)
             type = "MODIFIED";
-        else if (entry->type == ChangeType::Deleted)
+        else if (entry->getType() == ChangeType::Deleted)
             type = "DELETED";
-        index += type + "\t" + entry->hash + "\t" + entry->path + "\n";
+        index += type + "\t" + entry->getHash() + "\t" + entry->getPath() + "\n";
     }
     files.writeText(root + "/staging/index", index);
 }
@@ -224,22 +241,26 @@ std::string RepositoryStorage::readCommitFile(const std::string &commitId, const
 
 MergeState RepositoryStorage::loadMergeState() const
 {
-    MergeState state;
     std::istringstream input(files.readText(root + "/MERGE_STATE"));
-    std::getline(input, state.sourceBranch);
-    std::getline(input, state.baseCommitId);
-    std::getline(input, state.sourceCommitId);
-    std::string path;
+    std::string branch, base, source, path;
+    std::getline(input, branch);
+    std::getline(input, base);
+    std::getline(input, source);
+
+    MergeState state;
+    state.setSourceBranch(branch);
+    state.setBaseCommitId(base);
+    state.setSourceCommitId(source);
     while (std::getline(input, path))
-        state.conflicts.add(path);
+        state.addConflict(path);
     return state;
 }
 
 void RepositoryStorage::saveMergeState(const MergeState &state)
 {
-    std::string content = state.sourceBranch + "\n" + state.baseCommitId + "\n" + state.sourceCommitId + "\n";
-    for (int i = 0; i < state.conflicts.size(); i++)
-        content += state.conflicts.get(i) + "\n";
+    std::string content = state.getSourceBranch() + "\n" + state.getBaseCommitId() + "\n" + state.getSourceCommitId() + "\n";
+    for (int i = 0; i < state.getConflicts().size(); i++)
+        content += state.getConflicts().get(i).getPath() + "\n";
     files.writeText(root + "/MERGE_STATE", content);
 }
 
@@ -280,12 +301,18 @@ MyArrayList<PullRequest> RepositoryStorage::loadPullRequests() const
     for (int id = 1; files.isFile(root + "/pull-requests/" + std::to_string(id)); id++)
     {
         std::istringstream input(files.readText(root + "/pull-requests/" + std::to_string(id)));
+        std::string status, source, target, title;
+        std::getline(input, status);
+        std::getline(input, source);
+        std::getline(input, target);
+        std::getline(input, title);
+
         PullRequest request;
-        request.id = id;
-        std::getline(input, request.status);
-        std::getline(input, request.source);
-        std::getline(input, request.target);
-        std::getline(input, request.title);
+        request.setId(id);
+        request.setStatus(status);
+        request.setSource(source);
+        request.setTarget(target);
+        request.setTitle(title);
         result.add(request);
     }
     return result;
@@ -293,6 +320,6 @@ MyArrayList<PullRequest> RepositoryStorage::loadPullRequests() const
 
 void RepositoryStorage::savePullRequest(const PullRequest &request)
 {
-    files.writeText(root + "/pull-requests/" + std::to_string(request.id),
-                    request.status + "\n" + request.source + "\n" + request.target + "\n" + request.title + "\n");
+    files.writeText(root + "/pull-requests/" + std::to_string(request.getId()),
+                    request.getStatus() + "\n" + request.getSource() + "\n" + request.getTarget() + "\n" + request.getTitle() + "\n");
 }

@@ -2,6 +2,7 @@
 #define MERGESERVICE_H
 
 #include <string>
+#include "algorithms/IDiffEngine.h"
 #include "core/IRepositoryStorage.h"
 #include "datastructures/MyArrayList.h"
 #include "service/CommitService.h"
@@ -11,6 +12,7 @@
 class MergeService
 {
 private:
+    const IDiffEngine &diff;
     IRepositoryStorage &storage;
     RepositoryService &repository;
     WorkspaceService &workspace;
@@ -23,7 +25,7 @@ private:
 
 public:
     MergeService(IRepositoryStorage &storage, RepositoryService &repository,
-                 WorkspaceService &workspace, CommitService &commits);
+                 WorkspaceService &workspace, CommitService &commits, const IDiffEngine &diff);
 
     std::string merge(const std::string &sourceBranch);
     std::string resolve(const std::string &path, const std::string &choice);

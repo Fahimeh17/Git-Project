@@ -83,22 +83,22 @@ std::string Hasher::hashObject(const std::string &type, const std::string &conte
     return sha1(data);
 }
 
-std::string Hasher::hashBlob(const std::string &content)
+std::string Hasher::hashBlob(const std::string &content) const
 {
     return hashObject("blob", content);
 }
 
-std::string Hasher::hashCommit(const Commit &commit)
+std::string Hasher::hashCommit(const Commit &commit) const
 {
-    std::string content = "parent " + commit.parentHash + "\n";
-    MyArrayList<std::string> paths = commit.files.keys();
+    std::string content = "parent " + commit.getParentHash() + "\n";
+    MyArrayList<std::string> paths = commit.getFiles().keys();
     for (int i = 0; i < paths.size(); i++)
     {
-        TrackedFile *file = commit.files.find(paths.get(i));
-        content += "file " + file->path + " " + file->hash + "\n";
+        TrackedFile *file = commit.getFiles().find(paths.get(i));
+        content += "file " + file->getPath() + " " + file->getHash() + "\n";
     }
-    content += "author " + commit.authorName + " <" + commit.authorEmail + ">\n";
-    content += "timestamp " + std::to_string(commit.timestamp) + "\n";
-    content += "message " + commit.message + "\n";
+    content += "author " + commit.getAuthorName() + " <" + commit.getAuthorEmail() + ">\n";
+    content += "timestamp " + std::to_string(commit.getTimestamp()) + "\n";
+    content += "message " + commit.getMessage() + "\n";
     return hashObject("commit", content);
 }

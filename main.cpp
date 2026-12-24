@@ -1,5 +1,7 @@
 #include <iostream>
 #include <string>
+#include "algorithms/DiffEngine.h"
+#include "algorithms/Hasher.h"
 #include "service/BranchService.h"
 #include "service/CommitService.h"
 #include "service/HistoryService.h"
@@ -23,12 +25,14 @@ int main(int argc, char *argv[])
     }
 
     RepositoryStorage storage(workingArea);
+    Hasher hasher;
+    DiffEngine diff;
     RepositoryService repository(storage);
-    WorkspaceService workspace(storage, repository);
-    CommitService commits(storage, repository, workspace);
+    WorkspaceService workspace(storage, repository, hasher);
+    CommitService commits(storage, repository, workspace, hasher);
     HistoryService history(repository);
     BranchService branches(storage, repository, workspace);
-    MergeService merges(storage, repository, workspace, commits);
+    MergeService merges(storage, repository, workspace, commits, diff);
     RemoteService remotes(storage, repository, workspace);
     ConsoleView view(repository, workspace, commits, history, branches, merges, remotes);
     view.run();

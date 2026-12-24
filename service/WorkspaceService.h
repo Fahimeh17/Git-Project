@@ -2,6 +2,7 @@
 #define WORKSPACESERVICE_H
 
 #include <string>
+#include "algorithms/IHasher.h"
 #include "core/IRepositoryStorage.h"
 #include "core/StatusReport.h"
 #include "service/RepositoryService.h"
@@ -9,6 +10,7 @@
 class WorkspaceService
 {
 private:
+    const IHasher &hasher;
     IRepositoryStorage &storage;
     RepositoryService &repository;
 
@@ -17,7 +19,7 @@ private:
     void stageMissing(const std::string &path, const Commit *head, StagingArea &staging);
 
 public:
-    WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository);
+    WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository, const IHasher &hasher);
 
     std::string normalize(const std::string &path) const;
     void requireClean();

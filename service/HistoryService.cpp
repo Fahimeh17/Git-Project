@@ -20,7 +20,7 @@ bool moreRelevant(const Match &first, const Match &second)
 {
     if (first.score != second.score)
         return first.score > second.score;
-    return first.commit->timestamp > second.commit->timestamp;
+    return first.commit->getTimestamp() > second.commit->getTimestamp();
 }
 }
 
@@ -36,8 +36,8 @@ std::string HistoryService::formatTime(long long timestamp) const
 
 std::string HistoryService::describe(const Commit &commit) const
 {
-    return "commit " + commit.id + "\n    " + commit.authorName + " <" + commit.authorEmail + ">  " +
-           formatTime(commit.timestamp) + "\n    " + commit.message;
+    return "commit " + commit.getId() + "\n    " + commit.getAuthorName() + " <" + commit.getAuthorEmail() + ">  " +
+           formatTime(commit.getTimestamp()) + "\n    " + commit.getMessage();
 }
 
 std::string HistoryService::log()
@@ -55,12 +55,12 @@ std::string HistoryService::log()
             if (commit == nullptr)
                 throw VcsException("Missing commit: " + id);
             lines.add(describe(*commit));
-            id = commit->parentHash;
+            id = commit->getParentHash();
         }
     }
     else
     {
-        BranchTree::Node *node = repo.branches.find(branch);
+        BranchTree::Node *node = repo.getBranches().find(branch);
         std::string stopId;
         bool first = true;
         while (node != nullptr)
@@ -95,20 +95,20 @@ std::string HistoryService::show(const std::string &id)
     MyArrayList<std::string> lines;
     lines.add(describe(*commit));
 
-    const Commit *parent = repository.open().findCommit(commit->parentHash);
-    MyArrayList<std::string> paths = commit->files.keys();
+    const Commit *parent = repository.open().findCommit(commit->getParentHash());
+    MyArrayList<std::string> paths = commit->getFiles().keys();
     for (int i = 0; i < paths.size(); i++)
     {
-        if (commit->files.find(paths.get(i))->sourceCommitId != commit->id)
+        if (commit->getFiles().find(paths.get(i))->getSourceCommitId() != commit->getId())
             continue;
-        bool existed = parent != nullptr && parent->files.find(paths.get(i)) != nullptr;
+        bool existed = parent != nullptr && parent->getFiles().find(paths.get(i)) != nullptr;
         lines.add((existed ? "modified: " : "new:      ") + paths.get(i));
     }
     if (parent != nullptr)
     {
-        MyArrayList<std::string> old = parent->files.keys();
+        MyArrayList<std::string> old = parent->getFiles().keys();
         for (int i = 0; i < old.size(); i++)
-            if (commit->files.find(old.get(i)) == nullptr)
+            if (commit->getFiles().find(old.get(i)) == nullptr)
                 lines.add("deleted:  " + old.get(i));
     }
     return joinLines(lines);
@@ -126,11 +126,11 @@ std::string HistoryService::search(const std::string &keyword)
     for (int i = 0; i < all.size(); i++)
     {
         int score = 0;
-        std::size_t position = all.get(i)->message.find(keyword);
+        std::size_t position = all.get(i)->getMessage().find(keyword);
         while (position != std::string::npos)
         {
             score++;
-            position = all.get(i)->message.find(keyword, position + keyword.size());
+            position = all.get(i)->getMessage().find(keyword, position + keyword.size());
         }
         if (score > 0)
             queue.push(Match(score, all.get(i)));

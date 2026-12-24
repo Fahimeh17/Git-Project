@@ -2,9 +2,9 @@
 #define HASHER_H
 
 #include <string>
-#include "core/Commit.h"
+#include "algorithms/IHasher.h"
 
-class Hasher
+class Hasher : public IHasher
 {
 private:
     static unsigned int rotateLeft(unsigned int value, int bits);
@@ -12,8 +12,8 @@ private:
     static std::string hashObject(const std::string &type, const std::string &content);
 
 public:
-    static std::string hashBlob(const std::string &content);
-    static std::string hashCommit(const Commit &commit);
+    std::string hashBlob(const std::string &content) const override;
+    std::string hashCommit(const Commit &commit) const override;
 };
 
 #endif

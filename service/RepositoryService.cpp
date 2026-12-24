@@ -21,8 +21,8 @@ void RepositoryService::registerUser(const std::string &name, const std::string 
     if (email.find('@') == std::string::npos)
         throw VcsException("Email must contain @");
     Config config = storage.loadConfig();
-    config.userName = name;
-    config.userEmail = email;
+    config.setUserName(name);
+    config.setUserEmail(email);
     storage.saveConfig(config);
 }
 
@@ -47,7 +47,7 @@ void RepositoryService::load()
     for (int i = 0; i < ids.size(); i++)
     {
         Commit *commit = new Commit();
-        commit->id = ids.get(i);
+        commit->setId(ids.get(i));
         repository.addCommit(commit);
         storage.loadCommit(ids.get(i), *commit);
     }
@@ -65,36 +65,36 @@ void RepositoryService::loadBranches()
         for (int i = waiting.size() - 1; i >= 0; i--)
         {
             Branch branch = storage.loadBranch(waiting.get(i));
-            if (branch.parentName.empty())
+            if (branch.getParentName().empty())
             {
-                repository.branches.addRoot(branch.name);
+                repository.getBranches().addRoot(branch.getName());
             }
-            else if (repository.branches.find(branch.parentName) != nullptr)
+            else if (repository.getBranches().find(branch.getParentName()) != nullptr)
             {
-                std::string id = repository.refs.get(branch.parentName);
-                while (!id.empty() && id != branch.forkCommitId && repository.findCommit(id) != nullptr)
-                    id = repository.findCommit(id)->parentHash;
-                if (id != branch.forkCommitId)
-                    branch.forkCommitId = "";
-                repository.branches.addBranch(branch.name, branch.parentName, branch.forkCommitId);
+                std::string id = repository.getRefs().headOf(branch.getParentName());
+                while (!id.empty() && id != branch.getForkCommitId() && repository.findCommit(id) != nullptr)
+                    id = repository.requireCommit(id)->getParentHash();
+                if (id != branch.getForkCommitId())
+                    branch.setForkCommitId("");
+                repository.getBranches().addBranch(branch.getName(), branch.getParentName(), branch.getForkCommitId());
             }
             else
             {
                 continue;
             }
 
-            repository.refs.put(branch.name, branch.headCommitId);
+            repository.getRefs().setHead(branch.getName(), branch.getHeadCommitId());
             MyArrayList<std::string> chain;
-            std::string id = branch.headCommitId;
-            while (!id.empty() && id != branch.forkCommitId)
+            std::string id = branch.getHeadCommitId();
+            while (!id.empty() && id != branch.getForkCommitId())
             {
                 Commit *commit = repository.findCommit(id);
                 if (commit == nullptr)
                     throw VcsException("Missing commit: " + id);
                 chain.add(id);
-                id = commit->parentHash;
+                id = commit->getParentHash();
             }
-            BranchTree::Node *node = repository.branches.find(branch.name);
+            BranchTree::Node *node = repository.getBranches().find(branch.getName());
             for (int j = chain.size() - 1; j >= 0; j--)
                 node->commits.addLast(chain.get(j));
 
@@ -116,7 +116,7 @@ std::string RepositoryService::headCommitId()
     std::string branch = currentBranch();
     if (branch.empty())
         return storage.readHead();
-    return repository.refs.get(branch);
+    return repository.getRefs().headOf(branch);
 }
 
 Commit *RepositoryService::resolveCommit(const std::string &id)
@@ -130,7 +130,7 @@ Commit *RepositoryService::resolveCommit(const std::string &id)
     Commit *found = nullptr;
     for (int i = 0; i < all.size(); i++)
     {
-        if (all.get(i)->id.rfind(id, 0) == 0)
+        if (all.get(i)->getId().rfind(id, 0) == 0)
         {
             if (found != nullptr)
                 throw VcsException("Commit id is ambiguous: " + id);

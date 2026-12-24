@@ -3,19 +3,19 @@
 
 #include <string>
 #include "core/Commit.h"
+#include "core/RefTable.h"
+#include "core/VcsException.h"
 #include "datastructures/BST.h"
 #include "datastructures/BranchTree.h"
-#include "datastructures/MyHashMap.h"
 
 class Repository
 {
 private:
     BST<Commit *> commits;
+    BranchTree branches;
+    RefTable refs;
 
 public:
-    BranchTree branches;
-    MyHashMap<std::string> refs;
-
     Repository() {}
     Repository(const Repository &) = delete;
     Repository &operator=(const Repository &) = delete;
@@ -25,15 +25,33 @@ public:
         clear();
     }
 
+    BranchTree &getBranches()
+    {
+        return branches;
+    }
+
+    RefTable &getRefs()
+    {
+        return refs;
+    }
+
     void addCommit(Commit *commit)
     {
-        commits.insert(commit->id, commit);
+        commits.insert(commit->getId(), commit);
     }
 
     Commit *findCommit(const std::string &id)
     {
         Commit **found = commits.find(id);
         return found == nullptr ? nullptr : *found;
+    }
+
+    Commit *requireCommit(const std::string &id)
+    {
+        Commit *commit = findCommit(id);
+        if (commit == nullptr)
+            throw VcsException("Missing commit: " + id);
+        return commit;
     }
 
     MyArrayList<Commit *> allCommits() const

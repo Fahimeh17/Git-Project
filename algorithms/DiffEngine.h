@@ -2,15 +2,16 @@
 #define DIFFENGINE_H
 
 #include <string>
+#include "algorithms/IDiffEngine.h"
 
-class DiffEngine
+class DiffEngine : public IDiffEngine
 {
 private:
     static std::string withNewLine(const std::string &text);
 
 public:
-    static std::string conflictText(const std::string &ours, const std::string &theirs);
-    static bool hasConflictMarkers(const std::string &text);
+    std::string conflictText(const std::string &ours, const std::string &theirs) const override;
+    bool hasConflictMarkers(const std::string &text) const override;
 };
 
 #endif

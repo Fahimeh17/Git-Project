@@ -1,13 +1,12 @@
 #include "service/WorkspaceService.h"
 
 #include <filesystem>
-#include "algorithms/Hasher.h"
 #include "core/VcsException.h"
 #include "service/TextLines.h"
 #include "datastructures/MyHashMap.h"
 
-WorkspaceService::WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository)
-    : storage(storage), repository(repository) {}
+WorkspaceService::WorkspaceService(IRepositoryStorage &storage, RepositoryService &repository, const IHasher &hasher)
+    : hasher(hasher), storage(storage), repository(repository) {}
 
 std::string WorkspaceService::normalize(const std::string &path) const
 {
@@ -40,10 +39,10 @@ bool WorkspaceService::isInside(const std::string &path, const std::string &targ
 void WorkspaceService::stageFile(const std::string &path, const Commit *head, StagingArea &staging)
 {
     std::string content = storage.readWorkingFile(path);
-    std::string hash = Hasher::hashBlob(content);
-    TrackedFile *old = head == nullptr ? nullptr : head->files.find(path);
+    std::string hash = hasher.hashBlob(content);
+    TrackedFile *old = head == nullptr ? nullptr : head->getFiles().find(path);
 
-    if (old != nullptr && old->hash == hash)
+    if (old != nullptr && old->getHash() == hash)
     {
         staging.remove(path);
         storage.removeStagedFile(path);
@@ -56,7 +55,7 @@ void WorkspaceService::stageFile(const std::string &path, const Commit *head, St
 void WorkspaceService::stageMissing(const std::string &path, const Commit *head, StagingArea &staging)
 {
     storage.removeStagedFile(path);
-    if (head != nullptr && head->files.find(path) != nullptr)
+    if (head != nullptr && head->getFiles().find(path) != nullptr)
         staging.put(StagedEntry(path, "", ChangeType::Deleted));
     else
         staging.remove(path);
@@ -88,7 +87,7 @@ void WorkspaceService::add(const std::string &path)
     MyArrayList<std::string> known = staging.paths();
     if (head != nullptr)
     {
-        MyArrayList<std::string> committed = head->files.keys();
+        MyArrayList<std::string> committed = head->getFiles().keys();
         for (int i = 0; i < committed.size(); i++)
             known.add(committed.get(i));
     }
@@ -110,10 +109,10 @@ StatusReport WorkspaceService::status()
 {
     Repository &repo = repository.open();
     StatusReport report;
-    report.branch = repository.currentBranch();
-    if (report.branch.empty())
-        report.detachedCommitId = repository.headCommitId();
-    report.mergeInProgress = storage.hasMergeState();
+    report.setBranch(repository.currentBranch());
+    if (report.getBranch().empty())
+        report.setDetachedCommitId(repository.headCommitId());
+    report.setMergeInProgress(storage.hasMergeState());
 
     const Commit *head = repo.findCommit(repository.headCommitId());
     StagingArea staging;
@@ -122,25 +121,25 @@ StatusReport WorkspaceService::status()
     MyHashMap<std::string> reference;
     if (head != nullptr)
     {
-        MyArrayList<std::string> committed = head->files.keys();
+        MyArrayList<std::string> committed = head->getFiles().keys();
         for (int i = 0; i < committed.size(); i++)
-            reference.put(committed.get(i), head->files.find(committed.get(i))->hash);
+            reference.put(committed.get(i), head->getFiles().find(committed.get(i))->getHash());
     }
 
     MyArrayList<std::string> stagedPaths = staging.paths();
     for (int i = 0; i < stagedPaths.size(); i++)
     {
         StagedEntry *entry = staging.find(stagedPaths.get(i));
-        if (entry->type == ChangeType::Deleted)
+        if (entry->getType() == ChangeType::Deleted)
         {
-            report.staged.add("deleted:  " + entry->path);
-            reference.remove(entry->path);
+            report.getStaged().add("deleted:  " + entry->getPath());
+            reference.remove(entry->getPath());
         }
         else
         {
-            std::string label = entry->type == ChangeType::Added ? "new:      " : "modified: ";
-            report.staged.add(label + entry->path);
-            reference.put(entry->path, entry->hash);
+            std::string label = entry->getType() == ChangeType::Added ? "new:      " : "modified: ";
+            report.getStaged().add(label + entry->getPath());
+            reference.put(entry->getPath(), entry->getHash());
         }
     }
 
@@ -152,19 +151,19 @@ StatusReport WorkspaceService::status()
         present.put(path, true);
         if (reference.containsKey(path))
         {
-            if (Hasher::hashBlob(storage.readWorkingFile(path)) != reference.get(path))
-                report.modified.add(path);
+            if (hasher.hashBlob(storage.readWorkingFile(path)) != reference.get(path))
+                report.getModified().add(path);
         }
-        else if (staging.find(path) == nullptr && (head == nullptr || head->files.find(path) == nullptr))
+        else if (staging.find(path) == nullptr && (head == nullptr || head->getFiles().find(path) == nullptr))
         {
-            report.untracked.add(path);
+            report.getUntracked().add(path);
         }
     }
 
     MyArrayList<std::string> expected = reference.keys();
     for (int i = 0; i < expected.size(); i++)
         if (!present.containsKey(expected.get(i)))
-            report.deleted.add(expected.get(i));
+            report.getDeleted().add(expected.get(i));
 
     return report;
 }
@@ -177,7 +176,7 @@ void WorkspaceService::removeFile(const std::string &path)
 
     StagingArea staging;
     storage.loadStaging(staging);
-    bool committed = head != nullptr && head->files.find(target) != nullptr;
+    bool committed = head != nullptr && head->getFiles().find(target) != nullptr;
 
     if (!committed && staging.find(target) == nullptr)
         throw VcsException("File is not tracked: " + path);
@@ -198,7 +197,7 @@ std::string WorkspaceService::listFiles()
     AVLTree<bool> tracked;
     if (head != nullptr)
     {
-        MyArrayList<std::string> committed = head->files.keys();
+        MyArrayList<std::string> committed = head->getFiles().keys();
         for (int i = 0; i < committed.size(); i++)
             tracked.insert(committed.get(i), true);
     }
@@ -206,7 +205,7 @@ std::string WorkspaceService::listFiles()
     MyArrayList<std::string> staged = staging.paths();
     for (int i = 0; i < staged.size(); i++)
     {
-        if (staging.find(staged.get(i))->type == ChangeType::Deleted)
+        if (staging.find(staged.get(i))->getType() == ChangeType::Deleted)
             tracked.remove(staged.get(i));
         else
             tracked.insert(staged.get(i), true);
@@ -226,16 +225,16 @@ void WorkspaceService::restore(const std::string &path)
 
     if (entry != nullptr)
     {
-        if (entry->type == ChangeType::Deleted)
+        if (entry->getType() == ChangeType::Deleted)
             throw VcsException("Deletion is staged, run git restore --staged first");
         storage.writeWorkingFile(target, storage.readStagedFile(target));
         return;
     }
 
-    TrackedFile *file = head == nullptr ? nullptr : head->files.find(target);
+    TrackedFile *file = head == nullptr ? nullptr : head->getFiles().find(target);
     if (file == nullptr)
         throw VcsException("File is not tracked: " + path);
-    storage.writeWorkingFile(target, storage.readCommitFile(file->sourceCommitId, target));
+    storage.writeWorkingFile(target, storage.readCommitFile(file->getSourceCommitId(), target));
 }
 
 void WorkspaceService::unstage(const std::string &path)
@@ -256,10 +255,10 @@ void WorkspaceService::unstage(const std::string &path)
 void WorkspaceService::requireClean()
 {
     StatusReport report = status();
-    if (report.mergeInProgress)
+    if (report.getMergeInProgress())
         throw VcsException("Merge in progress, resolve the conflicts first");
-    if (!report.staged.isEmpty() || !report.modified.isEmpty() ||
-        !report.deleted.isEmpty() || !report.untracked.isEmpty())
+    if (!report.getStaged().isEmpty() || !report.getModified().isEmpty() ||
+        !report.getDeleted().isEmpty() || !report.getUntracked().isEmpty())
         throw VcsException("Working area is not clean, commit your changes first");
 }
 
@@ -277,7 +276,7 @@ void WorkspaceService::applyVersion(const std::string &path, const TrackedFile *
     if (version == nullptr)
         storage.removeWorkingFile(path);
     else
-        storage.writeWorkingFile(path, storage.readCommitFile(version->sourceCommitId, path));
+        storage.writeWorkingFile(path, storage.readCommitFile(version->getSourceCommitId(), path));
     stageCurrent(path, head, staging);
 }
 
@@ -285,16 +284,16 @@ void WorkspaceService::switchFiles(IRepositoryStorage &where, const Commit *from
 {
     if (from != nullptr)
     {
-        MyArrayList<std::string> old = from->files.keys();
+        MyArrayList<std::string> old = from->getFiles().keys();
         for (int i = 0; i < old.size(); i++)
             where.removeWorkingFile(old.get(i));
     }
 
-    MyArrayList<std::string> paths = to->files.keys();
+    MyArrayList<std::string> paths = to->getFiles().keys();
     for (int i = 0; i < paths.size(); i++)
     {
-        TrackedFile *file = to->files.find(paths.get(i));
-        where.writeWorkingFile(file->path, where.readCommitFile(file->sourceCommitId, file->path));
+        TrackedFile *file = to->getFiles().find(paths.get(i));
+        where.writeWorkingFile(file->getPath(), where.readCommitFile(file->getSourceCommitId(), file->getPath()));
     }
 }
 
@@ -302,14 +301,14 @@ std::string WorkspaceService::statusText()
 {
     StatusReport report = status();
     MyArrayList<std::string> lines;
-    if (report.branch.empty())
-        lines.add("HEAD detached at " + report.detachedCommitId);
+    if (report.getBranch().empty())
+        lines.add("HEAD detached at " + report.getDetachedCommitId());
     else
-        lines.add("On branch " + report.branch);
-    if (report.mergeInProgress)
+        lines.add("On branch " + report.getBranch());
+    if (report.getMergeInProgress())
         lines.add("Merge in progress");
 
-    const MyArrayList<std::string> *sections[4] = {&report.staged, &report.modified, &report.deleted, &report.untracked};
+    const MyArrayList<std::string> *sections[4] = {&report.getStaged(), &report.getModified(), &report.getDeleted(), &report.getUntracked()};
     const std::string titles[4] = {"Staged", "Modified", "Deleted", "Untracked"};
     bool clean = true;
     for (int i = 0; i < 4; i++)
