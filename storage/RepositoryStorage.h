@@ -24,6 +24,8 @@ public:
     void savePullRequest(const PullRequest &request) override;
 
     bool exists() const override;
+    MyStack<std::string> loadUndoStack() const override;
+    void saveUndoStack(const MyStack<std::string> &stack) override;
     void createRepository() override;
     std::string repositoryPath() const override;
     Config loadConfig() const override;

@@ -23,6 +23,7 @@ public:
     void requireRepository() const;
     Repository &open();
     void reload();
+    void recordMove(const std::string &branch, const std::string &previousHead);
     std::string currentBranch() const;
     std::string headCommitId();
     Commit *resolveCommit(const std::string &id);

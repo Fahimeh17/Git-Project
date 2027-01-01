@@ -19,6 +19,7 @@ public:
     std::string log();
     std::string show(const std::string &id);
     std::string search(const std::string &keyword);
+    std::string searchPrefix(const std::string &prefix);
 };
 
 #endif

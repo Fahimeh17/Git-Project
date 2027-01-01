@@ -8,6 +8,7 @@
 #include "service/MergeService.h"
 #include "service/RemoteService.h"
 #include "service/RepositoryService.h"
+#include "service/ResetService.h"
 #include "service/WorkspaceService.h"
 
 class ConsoleView
@@ -20,6 +21,9 @@ private:
     BranchService &branches;
     MergeService &merges;
     RemoteService &remotes;
+    ResetService &resets;
+
+    bool confirm() const;
 
     void executePullRequest(const std::string words[], int count);
 
@@ -32,7 +36,7 @@ private:
 public:
     ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,
                 HistoryService &history, BranchService &branches, MergeService &merges,
-                RemoteService &remotes);
+                RemoteService &remotes, ResetService &resets);
     void run();
 };
 

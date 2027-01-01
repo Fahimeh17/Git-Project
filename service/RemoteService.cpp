@@ -189,6 +189,8 @@ std::string RemoteService::pull(const std::string &branchName)
         branch.setHeadCommitId(incoming.getHeadCommitId());
     }
     storage.saveBranch(branch);
+    if (local)
+        repository.recordMove(branchName, oldHead);
 
     if (branchName == repository.currentBranch())
     {

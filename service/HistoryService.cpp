@@ -3,6 +3,7 @@
 #include <ctime>
 #include "core/VcsException.h"
 #include "service/TextLines.h"
+#include "datastructures/MyHashMap.h"
 #include "datastructures/MyPriorityQueue.h"
 
 namespace
@@ -15,6 +16,11 @@ struct Match
     Match() : score(0), commit(nullptr) {}
     Match(int score, const Commit *commit) : score(score), commit(commit) {}
 };
+
+bool newer(const Commit *const &first, const Commit *const &second)
+{
+    return first->getTimestamp() > second->getTimestamp();
+}
 
 bool moreRelevant(const Match &first, const Match &second)
 {
@@ -141,5 +147,43 @@ std::string HistoryService::search(const std::string &keyword)
         lines.add(describe(*queue.pop().commit));
     if (lines.isEmpty())
         lines.add("No matching commits");
+    return joinLines(lines);
+}
+
+std::string HistoryService::searchPrefix(const std::string &prefix)
+{
+    if (prefix.empty())
+        throw VcsException("Prefix cannot be empty");
+
+    Repository &repo = repository.open();
+    MyArrayList<std::string> lines;
+
+    MyArrayList<std::string> names = repo.branchesWithPrefix(prefix);
+    if (!names.isEmpty())
+        lines.add("Branches:");
+    for (int i = 0; i < names.size(); i++)
+        lines.add("    " + names.get(i));
+
+    MyArrayList<std::string> ids = repo.commitsWithPrefix(prefix);
+    MyHashMap<bool> seen;
+    MyPriorityQueue<const Commit *> queue(newer);
+    for (int i = 0; i < ids.size(); i++)
+    {
+        if (seen.containsKey(ids.get(i)))
+            continue;
+        seen.put(ids.get(i), true);
+        queue.push(repo.requireCommit(ids.get(i)));
+    }
+
+    if (!queue.isEmpty())
+        lines.add("Commits:");
+    while (!queue.isEmpty())
+    {
+        const Commit *commit = queue.pop();
+        lines.add("    " + commit->getId() + "  " + commit->getMessage());
+    }
+
+    if (lines.isEmpty())
+        lines.add("No matches");
     return joinLines(lines);
 }

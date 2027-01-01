@@ -48,6 +48,7 @@ void BranchService::create(const std::string &name)
     storage.saveBranch(branch);
 
     repo.getBranches().addBranch(name, current, head);
+    repo.indexBranch(name);
     repo.getRefs().setHead(name, head);
 }
 

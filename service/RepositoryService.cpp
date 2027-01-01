@@ -50,6 +50,7 @@ void RepositoryService::load()
         commit->setId(ids.get(i));
         repository.addCommit(commit);
         storage.loadCommit(ids.get(i), *commit);
+        repository.indexMessage(*commit);
     }
     loadBranches();
     loaded = true;
@@ -76,6 +77,12 @@ void RepositoryService::loadBranches()
                     id = repository.requireCommit(id)->getParentHash();
                 if (id != branch.getForkCommitId())
                     branch.setForkCommitId("");
+
+                std::string own = branch.getHeadCommitId();
+                while (!own.empty() && own != branch.getForkCommitId() && repository.findCommit(own) != nullptr)
+                    own = repository.requireCommit(own)->getParentHash();
+                if (own != branch.getForkCommitId())
+                    branch.setForkCommitId("");
                 repository.getBranches().addBranch(branch.getName(), branch.getParentName(), branch.getForkCommitId());
             }
             else
@@ -98,6 +105,7 @@ void RepositoryService::loadBranches()
             for (int j = chain.size() - 1; j >= 0; j--)
                 node->commits.addLast(chain.get(j));
 
+            repository.indexBranch(branch.getName());
             waiting.removeAt(i);
             progress = true;
         }
@@ -143,4 +151,11 @@ Commit *RepositoryService::resolveCommit(const std::string &id)
 void RepositoryService::reload()
 {
     loaded = false;
+}
+
+void RepositoryService::recordMove(const std::string &branch, const std::string &previousHead)
+{
+    MyStack<std::string> stack = storage.loadUndoStack();
+    stack.push(branch + " " + previousHead);
+    storage.saveUndoStack(stack);
 }

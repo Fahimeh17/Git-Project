@@ -323,3 +323,23 @@ void RepositoryStorage::savePullRequest(const PullRequest &request)
     files.writeText(root + "/pull-requests/" + std::to_string(request.getId()),
                     request.getStatus() + "\n" + request.getSource() + "\n" + request.getTarget() + "\n" + request.getTitle() + "\n");
 }
+
+MyStack<std::string> RepositoryStorage::loadUndoStack() const
+{
+    MyStack<std::string> stack;
+    if (!files.isFile(root + "/UNDO_STACK"))
+        return stack;
+    std::istringstream input(files.readText(root + "/UNDO_STACK"));
+    std::string line;
+    while (std::getline(input, line))
+        stack.push(line);
+    return stack;
+}
+
+void RepositoryStorage::saveUndoStack(const MyStack<std::string> &stack)
+{
+    std::string content;
+    for (int i = 0; i < stack.bottomToTop().size(); i++)
+        content += stack.bottomToTop().get(i) + "\n";
+    files.writeText(root + "/UNDO_STACK", content);
+}

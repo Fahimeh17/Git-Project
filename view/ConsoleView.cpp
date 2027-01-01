@@ -5,8 +5,8 @@
 
 ConsoleView::ConsoleView(RepositoryService &repository, WorkspaceService &workspace, CommitService &commits,
                          HistoryService &history, BranchService &branches, MergeService &merges,
-                         RemoteService &remotes)
-    : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges), remotes(remotes) {}
+                         RemoteService &remotes, ResetService &resets)
+    : repository(repository), workspace(workspace), commits(commits), history(history), branches(branches), merges(merges), remotes(remotes), resets(resets) {}
 
 int ConsoleView::split(const std::string &line, std::string words[]) const
 {
@@ -100,6 +100,26 @@ void ConsoleView::execute(const std::string words[], int count)
     {
         workspace.unstage(words[3]);
     }
+    else if (command == "undo" || (command == "reset" && count == 3 && words[2] == "--undo"))
+    {
+        if (command == "undo" && count != 2)
+            throw VcsException("Wrong syntax. Type help");
+        resets.checkUndo();
+        if (confirm())
+            std::cout << resets.undo() << std::endl;
+    }
+    else if (command == "reset" && (count == 3 || count == 4))
+    {
+        std::string mode = count == 4 ? words[2] : "--mixed";
+        const std::string &id = words[count - 1];
+        if (mode == "--hard")
+        {
+            resets.checkReset(id);
+            if (!confirm())
+                return;
+        }
+        std::cout << resets.reset(mode, id) << std::endl;
+    }
     else if (command == "log" && count == 2)
     {
         std::cout << history.log() << std::endl;
@@ -107,6 +127,10 @@ void ConsoleView::execute(const std::string words[], int count)
     else if (command == "show" && count == 3)
     {
         std::cout << history.show(words[2]) << std::endl;
+    }
+    else if (command == "search" && count == 4 && words[2] == "--prefix")
+    {
+        std::cout << history.searchPrefix(words[3]) << std::endl;
     }
     else if (command == "search" && count == 3)
     {
@@ -188,6 +212,7 @@ void ConsoleView::printHelp() const
     std::cout << "git log" << std::endl;
     std::cout << "git show <commit_id>" << std::endl;
     std::cout << "git search <keyword>" << std::endl;
+    std::cout << "git search --prefix <prefix>" << std::endl;
     std::cout << "git branch [<name>]" << std::endl;
     std::cout << "git checkout <branch | commit_id>" << std::endl;
     std::cout << "git merge <source_branch>" << std::endl;
@@ -200,6 +225,8 @@ void ConsoleView::printHelp() const
     std::cout << "git pull <branch>" << std::endl;
     std::cout << "git pull-request <source> <target> -m <title>" << std::endl;
     std::cout << "git pull-request --list | --accept <id> | --reject <id>" << std::endl;
+    std::cout << "git reset [--soft | --mixed | --hard] <commit_id>" << std::endl;
+    std::cout << "git reset --undo (or git undo)" << std::endl;
     std::cout << "help" << std::endl;
     std::cout << "exit" << std::endl;
 }
@@ -258,4 +285,14 @@ void ConsoleView::executePullRequest(const std::string words[], int count)
     {
         throw VcsException("Wrong syntax. Type help");
     }
+}
+
+bool ConsoleView::confirm() const
+{
+    std::cout << "Uncommitted changes will be lost. Continue? (y/n) " << std::flush;
+    std::string answer;
+    if (std::getline(std::cin, answer) && !answer.empty() && (answer[0] == 'y' || answer[0] == 'Y'))
+        return true;
+    std::cout << "Cancelled" << std::endl;
+    return false;
 }

@@ -7,6 +7,7 @@
 #include "core/VcsException.h"
 #include "datastructures/BST.h"
 #include "datastructures/BranchTree.h"
+#include "datastructures/MyTrie.h"
 
 class Repository
 {
@@ -14,6 +15,23 @@ private:
     BST<Commit *> commits;
     BranchTree branches;
     RefTable refs;
+    MyTrie messageWords;
+    MyTrie branchNames;
+
+    static std::string lower(const std::string &text)
+    {
+        std::string result = text;
+        for (char &c : result)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return result;
+    }
+
+    static bool isWordLetter(char c)
+    {
+        unsigned char code = static_cast<unsigned char>(c);
+        return code >= 128 || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    }
 
 public:
     Repository() {}
@@ -23,6 +41,39 @@ public:
     ~Repository()
     {
         clear();
+    }
+
+    void indexMessage(const Commit &commit)
+    {
+        std::string message = lower(commit.getMessage()) + " ";
+        std::string word;
+        for (char c : message)
+        {
+            if (isWordLetter(c))
+            {
+                word += c;
+            }
+            else if (!word.empty())
+            {
+                messageWords.insert(word, commit.getId());
+                word.clear();
+            }
+        }
+    }
+
+    void indexBranch(const std::string &name)
+    {
+        branchNames.insert(lower(name), name);
+    }
+
+    MyArrayList<std::string> commitsWithPrefix(const std::string &prefix) const
+    {
+        return messageWords.startingWith(lower(prefix));
+    }
+
+    MyArrayList<std::string> branchesWithPrefix(const std::string &prefix) const
+    {
+        return branchNames.startingWith(lower(prefix));
     }
 
     BranchTree &getBranches()
@@ -67,6 +118,8 @@ public:
         commits.clear();
         branches.clear();
         refs.clear();
+        messageWords.clear();
+        branchNames.clear();
     }
 };
 

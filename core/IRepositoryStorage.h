@@ -9,6 +9,7 @@
 #include "core/PullRequest.h"
 #include "core/StagingArea.h"
 #include "datastructures/MyArrayList.h"
+#include "datastructures/MyStack.h"
 
 class IRepositoryStorage
 {
@@ -24,6 +25,8 @@ public:
     virtual void savePullRequest(const PullRequest &request) = 0;
 
     virtual bool exists() const = 0;
+    virtual MyStack<std::string> loadUndoStack() const = 0;
+    virtual void saveUndoStack(const MyStack<std::string> &stack) = 0;
     virtual void createRepository() = 0;
     virtual std::string repositoryPath() const = 0;
     virtual Config loadConfig() const = 0;

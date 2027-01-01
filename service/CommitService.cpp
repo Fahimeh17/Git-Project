@@ -61,6 +61,7 @@ std::string CommitService::createCommit(const std::string &message)
     }
     commit->setId(hasher.hashCommit(*commit));
     repo.addCommit(commit);
+    repo.indexMessage(*commit);
 
     for (int i = 0; i < paths.size(); i++)
     {
@@ -73,16 +74,14 @@ std::string CommitService::createCommit(const std::string &message)
     storage.saveCommit(*commit);
 
     BranchTree::Node *node = repo.getBranches().find(branchName);
-    Branch branch;
-    branch.setName(branchName);
-    branch.setParentName(node->parent == nullptr ? "" : node->parent->name);
-    branch.setForkCommitId(node->forkCommitId);
+    Branch branch = storage.loadBranch(branchName);
     branch.setHeadCommitId(commit->getId());
     storage.saveBranch(branch);
 
     repo.getRefs().setHead(branchName, commit->getId());
     node->commits.addLast(commit->getId());
     storage.clearStaging();
+    repository.recordMove(branchName, parentId);
 
     return "[" + branchName + " " + commit->getId().substr(0, 7) + "] " + message;
 }
